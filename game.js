@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 
-const VER = 3;          // 版の番号（index.html の ?v= と ver.txt も同じ数にそろえる）
+const VER = 4;          // 版の番号（index.html の ?v= と ver.txt も同じ数にそろえる）
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxTo0rZftq5pZ1wmigeo8sysRFtbgJTx1ECQsut5cb95JSgLY1Z5qEBc-1xawQzlh6alw/exec';   // 家族の順位表の保存係（Google側）
 const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const $ = id => document.getElementById(id);
@@ -53,14 +53,12 @@ const key = (a, i) => (a + 1) + '-' + (i + 1);
 const cleared = a => STAGES[a].filter((_, i) => me.st[key(a, i)]).length;
 const starsIn = a => STAGES[a].reduce((s, _, i) => s + ((me.st[key(a, i)] || {}).s || 0), 0);
 const isOpen = a => a === 0 || cleared(a) > 0 || cleared(a - 1) >= OPEN_AT;
-const totalStages = STAGES.reduce((s, l) => s + l.length, 0);
 function totals() {
   let stars = 0, clears = 0, time = 0;
   for (const r of Object.values(me.st)) { stars += r.s; clears++; time += r.t; }
   return { stars, clears, time: Math.round(time / 100) };   // time は 0.1 秒きざみの数
 }
 const mmss = ms => { const t = Math.floor(ms / 1000); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
-const longTime = d => { const t = Math.floor(d / 10), h = Math.floor(t / 3600); return (h ? h + ':' + String(Math.floor(t / 60) % 60).padStart(2, '0') : Math.floor(t / 60)) + ':' + String(t % 60).padStart(2, '0'); };
 
 // ---------- 音（効果音だけ） ----------
 let ac = null;
@@ -527,9 +525,7 @@ function showTitle() {
     name = n; inp.blur(); ensurePlayer(n, charId); me = P(n); if (Object.keys(me.st).length) submit(); showMap();
   };
   inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) go(); });
-  const sister = el('a', null, 'sister'); sister.href = 'https://novtank-pixel.github.io/aoringo-tewake/';   // 姉妹作への入口
-  sister.append(el('b', 'てわけナイト'), ' でも遊ぶ ›');
-  t.replaceChildren(h, el('p', '一筆でなぞって、夜の遊園地に明かりをともそう'), chars, lab, again, row(btn('ランキング', 'sub', showRank), btn('あそぶ', 'main', go), el('span', 'ver.' + VER, 'ver')), sister);
+  t.replaceChildren(h, el('p', '一筆でなぞって、夜の遊園地に明かりをともそう'), chars, lab, again, row(btn('ランキング', 'sub', showRank), btn('あそぶ', 'main', go), el('span', 'ver.' + VER, 'ver')), AORINGO.links('hitofude'));
   show('title');
 }
 function showMap() {
@@ -562,7 +558,7 @@ function showMap() {
 const API = /\.github\.io$/.test(location.hostname) ? GAS_URL : LOCAL ? 'api/scores' : '';
 const DEV = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'ios' : /Android/.test(navigator.userAgent) ? 'android' : 'other';
 const above = (a, b) => b.stars - a.stars || b.clears - a.clears || a.time - b.time;   // 星 → 解いた数 → 時間の短さ
-let net = API ? 'wait' : 'off', family = null, busy = false, again = false;
+let busy = false, again = false;
 const within = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 const listOf = (k, d = []) => { const a = load(k, d); return Array.isArray(a) ? a : d; };
 function put(k, rec) { const a = listOf(k).filter(r => r.name !== rec.name || above(r, rec) < 0); if (!a.some(r => r.name === rec.name)) a.push(rec); a.sort(above); store(k, a.slice(0, 30)); }
@@ -586,26 +582,14 @@ async function sync() {
       await ask({ method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(rec) });
       store(UNSENT, listOf(UNSENT).filter(r => !(r.name === rec.name && above(rec, r) <= 0)));
     }
-    family = (await ask()) || []; net = 'on';
-  } catch (e) { if (net !== 'on') net = 'retry'; }
-  busy = false; if (modalKind === 'rank') showRank(true);
+  } catch (e) { /* 送れなかった記録は控えに残り、次の機会に送り直す */ }
+  busy = false;
   if (again) { again = false; sync(); }
 }
-function showRank(keep) {
-  if (!keep) sync();
-  const list = (net === 'on' && family ? family : listOf(RANK)).slice().sort(above).slice(0, 10);
-  const label = net === 'on' ? (listOf(UNSENT).length ? '家族みんなの順位（まだ送れていない記録は、自動で送り直します）' : '家族みんなの順位')
-    : net === 'wait' ? 'このスマホの順位（家族の順位を読み込み中）' : net === 'retry' ? 'このスマホの順位（家族の順位につながりません。自動でつなぎ直します）' : 'このスマホだけの順位';
-  const rows = list.map((r, i) => {
-    const d = el('div', null, 'rrow' + (r.name === name ? ' me' : '')), dot = el('i'); dot.style.background = charOf(r.char).apple;
-    d.append(el('b', String(i + 1)), dot, el('span', String(r.name).slice(0, 8)), el('em', '★' + r.stars, 'gold'), el('small', r.clears + '面 ' + longTime(r.time))); return d;
-  });
-  openModal('rank', el('h2', 'ランキング'), el('p', label), ...(rows.length ? rows : [el('p', 'まだ記録がありません')]),
-    el('p', '星の合計で決まります（満点 ' + totalStages * 3 + '）。同じなら解いた面の数、次に合計時間の短さ。'), row(btn('とじる', 'main', closeModal)));
-}
+function showRank() { sync(); AORINGO.open('hitofude', name); }   // 3つのゲーム共通の画面（ranking.js）
 async function checkUpdate() {   // 新しい版が置かれていたら、遊んでいない時に自動で読み込み直す（同じ版には1回だけ）
   try {
-    const idle = () => !document.hidden && screen !== 'play' && !modalKind && !(document.activeElement && document.activeElement.tagName === 'INPUT');
+    const idle = () => !document.hidden && screen !== 'play' && !modalKind && !AORINGO.isOpen() && !(document.activeElement && document.activeElement.tagName === 'INPUT');
     if (!idle()) return;
     const r = await within(fetch('ver.txt?t=' + Date.now()), 10000); if (!r.ok) return;
     const v = parseInt(await r.text(), 10);
@@ -617,7 +601,7 @@ async function checkUpdate() {   // 新しい版が置かれていたら、遊�
 document.addEventListener('visibilitychange', () => { saveTick(); if (document.hidden) saveSession(); else { if (g) g.lastTick = performance.now(); sync(); checkUpdate(); } });
 addEventListener('pagehide', saveSession);
 addEventListener('online', () => sync());
-setInterval(() => { if (!document.hidden && (screen !== 'play' || listOf(UNSENT).length)) sync(); }, 20000);
+setInterval(() => { if (!document.hidden && listOf(UNSENT).length) sync(); }, 20000);
 if (!LOCAL) setInterval(checkUpdate, 60000);
 
 showTitle(); sync(); checkUpdate(); requestAnimationFrame(frame);

@@ -1,0 +1,115 @@
+// あおりんごの3つのゲーム共通：まとめたランキングの画面と、ゲームどうしを行き来するリンク
+// 同じ中身を3つのゲームのフォルダに置く。直す時は3つとも同じにする（tools/all-check.sh で確かめられる）。
+window.AORINGO = (() => {
+'use strict';
+const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname), PUBLIC = /\.github\.io$/.test(location.hostname);
+const GAS = id => 'https://script.google.com/macros/s/' + id + '/exec';
+const COLOR = { oomori: '#9be15d', ryo: '#ff7a6b', miniko: '#ffb3d1' };
+const SHOW = 5;         // 1つのゲームで見せる人数（自分がそれより下なら、自分の行も足す）
+const num = v => Number(v) || 0;
+const time = d => { const t = Math.floor(num(d) / 10), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(t % 60).padStart(2, '0'); };
+const byStar = (a, b) => num(b.stars) - num(a.stars) || num(b.clears) - num(a.clears) || num(a.time) - num(b.time);
+const starRow = r => ['★' + num(r.stars), num(r.clears) + '面 ' + time(r.time)];
+// key = スマホの中の控えの名前の頭（ゲーム本体が書く。ここでは読むだけ）
+const GAMES = [
+  { id: 'run', dir: 'aoringo-night-run', name: 'ナイトラン', key: 'aoringo', rule: '点の高い順', above: (a, b) => num(b.score) - num(a.score), cells: r => [num(r.score).toLocaleString('ja-JP') + '点', ''],
+    api: GAS('AKfycby3tC4PRFIWFOCkQkchboOPa_bLBPY_hsSuvT1NSXkPR8cPYDq9yjG49M4UBOo4gmnUWA') },
+  { id: 'hitofude', dir: 'aoringo-hitofude', name: 'ひとふでナイト', key: 'hitofude', rule: '★の多い順（満点216）', above: byStar, cells: starRow,
+    api: GAS('AKfycbxTo0rZftq5pZ1wmigeo8sysRFtbgJTx1ECQsut5cb95JSgLY1Z5qEBc-1xawQzlh6alw') },
+  { id: 'tewake', dir: 'aoringo-tewake', name: 'てわけナイト', key: 'tewake', rule: '★の多い順（満点216）', above: byStar, cells: starRow,
+    api: GAS('AKfycbyGWZPgVbXgS99FsLrFBNIUAAEjuXwLhySjSo-O9SQw9QW5WXpjiG5piVDauiBjV0zwqw') },
+];
+const CSS = `
+.ao-links{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.ao-links a{padding:9px 14px;border:2px solid #55589a;border-radius:999px;background:rgba(11,16,38,.75);color:#ffe27a;font-size:14px;font-weight:700;line-height:1.2;text-decoration:none;white-space:nowrap}
+.ao-links a:active{background:rgba(80,92,190,.95)}
+#aorank{position:fixed;inset:0;z-index:50;display:flex;background:rgba(8,10,36,.86);overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+  padding:calc(12px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));color:#fff;font-size:16px}
+#aorank *{box-sizing:border-box}
+#aorank .in{margin:auto;width:100%;max-width:430px;background:#181e54;border:2px solid rgba(255,255,255,.22);border-radius:22px;padding:14px 12px;text-align:center}
+#aorank h2{margin:0 0 8px;font-size:23px;line-height:1.2;color:#b8f27a}
+#aorank section{background:rgba(11,16,38,.55);border-radius:14px;padding:9px 8px;margin-top:9px;text-align:left}
+#aorank .hd{display:flex;align-items:center;gap:8px;padding:0 6px 4px}
+#aorank h3{margin:0;flex:1;font-size:17px;line-height:1.3;color:#ffe27a;white-space:nowrap}
+#aorank .hd a{padding:5px 12px;border:2px solid rgba(255,255,255,.4);border-radius:999px;color:#fff;font-size:13px;font-weight:700;text-decoration:none;white-space:nowrap}
+#aorank .hd small{font-size:12.5px;color:#b8f27a;font-weight:700;padding:6px 0;white-space:nowrap}
+#aorank p{margin:2px 6px;font-size:12.5px;line-height:1.5;color:#cfd0ee}
+#aorank .r{display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:9px;font-size:16px;line-height:1.35;font-variant-numeric:tabular-nums}
+#aorank .r.me{background:rgba(170,235,100,.25)}
+#aorank .r b{width:1.3em;text-align:right;color:#ffe27a}
+#aorank .r i{width:12px;height:12px;border-radius:50%;flex:none}
+#aorank .r span{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:700;font-size:15px}
+#aorank .r em{font-style:normal;font-weight:800;display:flex;align-items:baseline;gap:5px;white-space:nowrap}
+#aorank .r em small{font-size:11.5px;font-weight:400;opacity:.85}
+#aorank button{font:inherit;font-size:18px;font-weight:800;color:#12301a;background:#b8f27a;border:0;border-radius:999px;padding:10px 34px;margin-top:13px;box-shadow:0 4px 0 #4c9a3c}
+@media (min-width:640px){
+  #aorank .in{max-width:900px}
+  #aorank .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+  #aorank section{margin-top:0;min-width:0}
+}
+@media (min-width:640px) and (max-width:1099px){   /* 横向きのスマホ：名前の下に点を出す */
+  #aorank h3{font-size:15px}#aorank .hd{gap:4px;padding:0 2px 2px}#aorank .hd a{padding:4px 9px;font-size:12.5px}#aorank .hd small{font-size:11.5px}
+  #aorank .r{display:grid;grid-template-columns:1.2em 11px 1fr;gap:0 6px;padding:2px 4px;font-size:14px;line-height:1.25}
+  #aorank .r i{width:11px;height:11px}#aorank .r span{font-size:14px}#aorank .r em{grid-column:3}
+}
+@media (max-height:460px){#aorank .in{padding:9px 10px}#aorank h2{font-size:19px;margin-bottom:5px}#aorank button{margin-top:8px;padding:7px 30px;font-size:16px}}
+`;
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+document.head.append(el('style', CSS));
+
+const local = (g, kind) => { try { const a = JSON.parse(localStorage.getItem(g.key + '_' + kind + '_v1')); return Array.isArray(a) ? a.filter(r => r && typeof r.name === 'string') : []; } catch (e) { return []; } };
+const state = {};       // ゲームごとに { list:家族の順位, bad:つながらなかった }
+let root = null, me = '', here = '', timer = 0, back = null;
+
+function rows(g) {      // 家族の順位に、まだ送れていない自分の記録を重ねる。つながらない時はこのスマホの記録
+  const s = state[g.id] || {}, best = new Map();
+  for (const r of [...(s.list || local(g, 'rank')), ...local(g, 'unsent')]) { const c = best.get(r.name); if (!c || g.above(r, c) < 0) best.set(r.name, r); }
+  return [...best.values()].sort(g.above);
+}
+function section(g) {
+  const s = state[g.id] || {}, d = el('section'), hd = el('div', null, 'hd'), list = rows(g);
+  hd.append(el('h3', g.name));
+  if (g.id === here) hd.append(el('small', 'いまのゲーム')); else { const a = el('a', 'あそぶ ›'); a.href = '../' + g.dir + '/'; a.setAttribute('aria-label', g.name + 'であそぶ'); hd.append(a); }
+  d.append(hd); d.dataset.game = g.id;
+  list.forEach((r, i) => {
+    if (i >= SHOW && r.name !== me) return;
+    const [main, sub] = g.cells(r), row = el('div', null, 'r' + (r.name === me ? ' me' : '')), dot = el('i'), em = el('em', main);
+    dot.style.background = COLOR[r.char] || COLOR.oomori; if (sub) em.append(el('small', sub));
+    row.append(el('b', String(i + 1)), dot, el('span', r.name.slice(0, 8)), em); d.append(row);
+  });
+  if (!list.length && (s.list || s.bad)) d.append(el('p', 'まだ記録がありません'));
+  d.append(el('p', s.list ? g.rule : s.bad ? 'つながりません。このスマホの記録だけ出しています' : '家族の順位を読み込み中…'));
+  return d;
+}
+function draw() { if (root) root.querySelector('.g3').replaceChildren(...GAMES.map(section)); }
+async function read(g) {
+  const url = PUBLIC ? g.api : LOCAL ? '../' + g.dir + '/api/scores' : '';
+  try {
+    if (!url) throw new Error('no api');
+    const j = await Promise.race([fetch(url + '?t=' + Date.now()).then(r => r.json()), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 20000))]);
+    if (!j || !Array.isArray(j.scores)) throw new Error('bad answer');
+    state[g.id] = { list: j.scores.filter(r => r && typeof r.name === 'string') };
+  } catch (e) { state[g.id] = { list: (state[g.id] || {}).list, bad: true }; }
+  draw();
+}
+const refresh = () => { if (!document.hidden) GAMES.forEach(read); };
+function close() { if (!root) return; root.remove(); root = null; clearInterval(timer); if (back && back.isConnected) back.focus({ preventScroll: true }); back = null; }
+function open(game, name) {
+  close(); here = game; me = name || ''; back = document.activeElement;
+  root = el('div'); root.id = 'aorank'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', 'ランキング');
+  const box = el('div', null, 'in'), b = el('button', 'とじる'); b.type = 'button'; b.addEventListener('click', close);
+  box.append(el('h2', 'ランキング'), el('div', null, 'g3'), b); root.append(box);
+  root.addEventListener('click', e => { if (e.target === root) close(); });
+  root.addEventListener('touchmove', e => e.stopPropagation(), { passive: true });   // ゲーム側の「画面を動かさない」しかけに止められないように
+  document.body.append(root); draw(); b.focus({ preventScroll: true });
+  refresh(); timer = setInterval(refresh, 20000);
+}
+addEventListener('keydown', e => { if (!root) return; e.stopImmediatePropagation(); if (e.key === 'Escape') close(); }, true);
+
+function links(game) {   // ほかの2つのゲームへの入口
+  const d = el('nav', null, 'ao-links'); d.setAttribute('aria-label', 'ほかのゲーム');
+  GAMES.filter(g => g.id !== game).forEach(g => { const a = el('a', g.name + ' ›'); a.href = '../' + g.dir + '/'; d.append(a); });
+  return d;
+}
+return { open, close, links, isOpen: () => !!root };
+})();
