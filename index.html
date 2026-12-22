@@ -24,6 +24,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #ffe27a;outline-offse
 .main{font-weight:800;font-size:20px;color:#12301a;background:#b8f27a;border-radius:999px;padding:12px 30px;box-shadow:0 4px 0 #4c9a3c;white-space:nowrap}
 .main:active{transform:translateY(2px);box-shadow:0 2px 0 #4c9a3c}
 .sub{font-weight:700;font-size:16px;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.4);border-radius:999px;padding:10px 18px;white-space:nowrap}
+.sub.bgm.on{color:#12301a;background:#ffe27a;border-color:#ffe27a}
 .sub:active{background:rgba(255,255,255,.25)}
 
 /* はじめの画面 */
@@ -60,7 +61,6 @@ input.need{outline:3px solid #ff6b8b;animation:need .5s 2}
 .chips{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;margin-top:11px}
 .chip{height:48px;border-radius:11px;background:rgba(255,255,255,.1);font-weight:800;font-size:17px;line-height:1.1;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .chip i{font-style:normal;font-size:10.5px;letter-spacing:.5px;color:rgba(255,255,255,.35);height:13px}
-.mute.off{opacity:.55;text-decoration:line-through}
 .chip i:empty{display:none}
 .area p.gold{color:#ffe27a}
 .chip i b{color:#ffe27a;font-weight:400}
@@ -69,6 +69,8 @@ input.need{outline:3px solid #ff6b8b;animation:need .5s 2}
 .chip:active{background:rgba(255,255,255,.28)}
 .area.lock .head canvas{opacity:.45}
 .area.lock h2{color:#a9abd4}
+
+.area h2 .new{margin-left:8px;font-size:11.5px;color:#12301a;background:#ffe27a;border-radius:999px;padding:2px 9px;vertical-align:2px;white-space:nowrap}
 
 /* 遊ぶ画面 */
 #play .bar{background:rgba(11,16,38,.6)}
@@ -119,8 +121,10 @@ input.need{outline:3px solid #ff6b8b;animation:need .5s 2}
   <div id="tools"><button id="undo">もどす</button><button id="reset">やり直し</button><button id="hint">ヒント</button></div>
 </section>
 <div id="modal"><div id="box" role="dialog" aria-modal="true"></div></div>
-<script src="stages.js?v=4"></script>
-<script src="ranking.js?v=4"></script>
-<script src="game.js?v=4"></script>
+<script src="stages.js?v=5"></script>
+<script src="ranking.js?v=5"></script>
+<script src="fx.js?v=5"></script>
+<script src="bgm.js?v=5"></script>
+<script src="game.js?v=5"></script>
 </body>
 </html>

@@ -12,11 +12,11 @@ const byStar = (a, b) => num(b.stars) - num(a.stars) || num(b.clears) - num(a.cl
 const starRow = r => ['★' + num(r.stars), num(r.clears) + '面 ' + time(r.time)];
 // key = スマホの中の控えの名前の頭（ゲーム本体が書く。ここでは読むだけ）
 const GAMES = [
-  { id: 'run', dir: 'aoringo-night-run', name: 'ナイトラン', key: 'aoringo', rule: '点の高い順', above: (a, b) => num(b.score) - num(a.score), cells: r => [num(r.score).toLocaleString('ja-JP') + '点', ''],
+  { id: 'run', dir: 'aoringo-night-run', name: 'ナイトラン', key: 'aoringo', rule: '全ステージの合計点', above: (a, b) => num(b.score) - num(a.score), cells: r => [num(r.score).toLocaleString('ja-JP') + '点', ''],
     api: GAS('AKfycby3tC4PRFIWFOCkQkchboOPa_bLBPY_hsSuvT1NSXkPR8cPYDq9yjG49M4UBOo4gmnUWA') },
-  { id: 'hitofude', dir: 'aoringo-hitofude', name: 'ひとふでナイト', key: 'hitofude', rule: '★の多い順（満点216）', above: byStar, cells: starRow,
+  { id: 'hitofude', dir: 'aoringo-hitofude', name: 'ひとふでナイト', key: 'hitofude', rule: '★の多い順（満点288）', above: byStar, cells: starRow,
     api: GAS('AKfycbxTo0rZftq5pZ1wmigeo8sysRFtbgJTx1ECQsut5cb95JSgLY1Z5qEBc-1xawQzlh6alw') },
-  { id: 'tewake', dir: 'aoringo-tewake', name: 'てわけナイト', key: 'tewake', rule: '★の多い順（満点216）', above: byStar, cells: starRow,
+  { id: 'tewake', dir: 'aoringo-tewake', name: 'てわけナイト', key: 'tewake', rule: '★の多い順（満点288）', above: byStar, cells: starRow,
     api: GAS('AKfycbyGWZPgVbXgS99FsLrFBNIUAAEjuXwLhySjSo-O9SQw9QW5WXpjiG5piVDauiBjV0zwqw') },
 ];
 const CSS = `
