@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 
-const VER = 2;          // 版の番号（index.html の ?v= と ver.txt も同じ数にそろえる）
+const VER = 3;          // 版の番号（index.html の ?v= と ver.txt も同じ数にそろえる）
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxTo0rZftq5pZ1wmigeo8sysRFtbgJTx1ECQsut5cb95JSgLY1Z5qEBc-1xawQzlh6alw/exec';   // 家族の順位表の保存係（Google側）
 const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const $ = id => document.getElementById(id);
@@ -67,24 +67,25 @@ let ac = null;
 function initAudio() {
   try { if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume(); } catch (e) { ac = null; }
 }
-function beep(f0, f1, dur, type = 'triangle', vol = 0.09, delay = 0) {
+let hitBuf = null;   // 当たる瞬間の「カッ」のもと（ざらっとした音）
+function hit(r, v = 1, delay = 0) {   // 木を置いたような乾いた音「コトッ」。r=高さの倍率 v=強さ
   if (!ac || save.mute) return;
   try {
-    const t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain();
-    o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t + dur);
-    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + dur + 0.02);
+    const t = ac.currentTime + delay;
+    if (!hitBuf) { hitBuf = ac.createBuffer(1, Math.ceil(ac.sampleRate * 0.05), ac.sampleRate); const d = hitBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    const out = (src, vol, dur) => { const g = ac.createGain(); g.gain.setValueAtTime(vol * v, t); g.gain.exponentialRampToValueAtTime(0.0005, t + dur); src.connect(g); g.connect(ac.destination); };
+    const n = ac.createBufferSource(), f = ac.createBiquadFilter(); n.buffer = hitBuf; f.type = 'bandpass'; f.frequency.value = 1300 * r; f.Q.value = 1; n.connect(f); out(f, 0.19, 0.012); n.start(t); n.stop(t + 0.03);
+    for (const [f0, f1, dur, vol] of [[720, 610, 0.06, 0.13], [1730, 1600, 0.025, 0.03]]) { const o = ac.createOscillator(); o.frequency.setValueAtTime(f0 * r, t); o.frequency.exponentialRampToValueAtTime(f1 * r, t + dur); out(o, vol, dur); o.start(t); o.stop(t + dur + 0.02); }
   } catch (e) { /* 音が出せなくても遊べる */ }
 }
-const SCALE = [0, 2, 4, 7, 9];
 const sfx = {
-  step: n => { const f = 392 * Math.pow(2, (SCALE[n % 5] + 12 * (Math.floor(n / 5) % 3)) / 12); beep(f, f, 0.1, 'triangle', 0.08); },
-  back: () => beep(330, 260, 0.06, 'triangle', 0.05),
-  bump: () => beep(170, 120, 0.09, 'square', 0.04),
-  warp: () => beep(300, 1200, 0.25, 'sine', 0.1),
-  num: () => { beep(880, 880, 0.09); beep(1319, 1319, 0.16, 'triangle', 0.09, 0.08); },
-  hint: () => { beep(660, 660, 0.09); beep(990, 990, 0.14, 'triangle', 0.09, 0.08); },
-  win: () => [523, 659, 784, 1047, 1319].forEach((f, i) => beep(f, f, 0.18, 'triangle', 0.1, i * 0.1)),
+  step: n => hit([1, 1.04, 0.97, 1.06, 0.95][n % 5]),
+  back: () => hit(0.78, 0.6),
+  bump: () => { hit(0.5, 0.9); hit(0.47, 0.6, 0.06); },
+  warp: () => [1, 1.2, 1.45, 1.7].forEach((r, i) => hit(r, 0.8, i * 0.045)),
+  num: () => { hit(1.25); hit(1.6, 1.1, 0.09); },
+  hint: () => { hit(1.5, 0.8); hit(1.5, 0.8, 0.12); },
+  win: () => [[1, 0], [1, 0.12], [1.25, 0.24], [1.5, 0.36], [1.5, 0.42], [2, 0.54]].forEach(([r, d]) => hit(r, 1.1, d)),
 };
 function muteLabels() { document.querySelectorAll('.mute').forEach(b => { b.textContent = '♪'; b.classList.toggle('off', !!save.mute); b.setAttribute('aria-label', save.mute ? '音を出す' : '音を消す'); }); }
 document.addEventListener('click', e => {
