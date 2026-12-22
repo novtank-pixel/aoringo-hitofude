@@ -1,0 +1,8 @@
+# 公開するのはゲームの画面と本体だけ
+*
+!.gitignore
+!index.html
+!game.js
+!stages.js
+!.nojekyll
+!ver.txt

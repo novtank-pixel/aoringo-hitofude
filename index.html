@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ひとふでナイト">
+<meta name="theme-color" content="#0b1026">
+<meta name="robots" content="noindex,nofollow">
+<title>あおりんご ひとふでナイト</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0b1026;overflow:hidden;overscroll-behavior:none;touch-action:none;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
+  font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;color:#fff;font-size:16px}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
+.screen{position:fixed;inset:0;display:none;flex-direction:column;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.screen.on{display:flex}
+button{font:inherit;color:#fff;border:0;background:none;padding:0;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:3px solid #ffe27a;outline-offset:2px}
+.main{font-weight:800;font-size:20px;color:#12301a;background:#b8f27a;border-radius:999px;padding:12px 30px;box-shadow:0 4px 0 #4c9a3c;white-space:nowrap}
+.main:active{transform:translateY(2px);box-shadow:0 2px 0 #4c9a3c}
+.sub{font-weight:700;font-size:16px;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.4);border-radius:999px;padding:10px 18px;white-space:nowrap}
+.sub:active{background:rgba(255,255,255,.25)}
+
+/* はじめの画面 */
+#title{align-items:center;justify-content:flex-end;gap:14px;text-align:center;overflow-y:auto}
+#title h1{margin:auto 0 0;padding-top:14px;font-size:min(11vw,46px);line-height:1.15;color:#b8f27a;text-shadow:0 3px 0 #2d6a2d}
+#title h1 small{display:block;font-size:.5em;color:#ffe27a;text-shadow:none;letter-spacing:.08em}
+#title p{margin:0;font-size:15px;line-height:1.6;color:#dcdcf5}
+#title .btnrow{padding-bottom:26px}
+.chars{display:flex;gap:10px;justify-content:center}
+.ch{width:104px;white-space:nowrap;padding:6px 2px 8px;background:rgba(20,26,72,.85);border:3px solid rgba(255,255,255,.28);border-radius:16px;font-weight:700;font-size:14px;display:flex;flex-direction:column;align-items:center}
+.ch canvas{width:60px;height:60px}
+.ch.on{background:rgba(80,130,60,.75);border-color:#b8f27a}
+.namebox{display:flex;align-items:center;gap:10px;font-weight:700}
+input{font:inherit;font-size:20px;font-weight:700;width:8.5em;padding:8px;border-radius:10px;border:2px solid rgba(255,255,255,.5);
+  background:#fff;color:#12301a;text-align:center;-webkit-user-select:text;user-select:text;touch-action:auto}
+input.need{outline:3px solid #ff6b8b;animation:need .5s 2}
+@keyframes need{50%{transform:translateX(5px)}}
+.btnrow{display:flex;gap:12px;justify-content:center;align-items:center;flex-wrap:wrap}
+.ver{font-size:12px;opacity:.75}
+
+/* 園内の地図 */
+#map{background:rgba(11,16,38,.55)}
+.bar{flex:none;display:flex;align-items:center;gap:10px;padding:8px 12px;min-height:56px}
+.bar .grow{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800}
+.bar .sub{font-size:14px;padding:8px 13px}
+.gold{color:#ffe27a;font-weight:800}
+#areas{flex:1;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;padding:4px 12px 28px}
+.area{max-width:520px;margin:0 auto 14px;background:rgba(24,30,84,.92);border-radius:18px;padding:12px}
+.area .head{display:flex;gap:12px;align-items:center}
+.area .head canvas{width:120px;height:80px;flex:none;border-radius:10px;background:#0e1338}
+.area h2{margin:0;font-size:18px;line-height:1.3}
+.area p{margin:3px 0 0;font-size:13.5px;line-height:1.5;color:#cfd0ee}
+.chips{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;margin-top:11px}
+.chip{height:48px;border-radius:11px;background:rgba(255,255,255,.1);font-weight:800;font-size:17px;line-height:1.1;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.chip i{font-style:normal;font-size:10.5px;letter-spacing:.5px;color:rgba(255,255,255,.35);height:13px}
+.mute.off{opacity:.55;text-decoration:line-through}
+.chip i:empty{display:none}
+.area p.gold{color:#ffe27a}
+.chip i b{color:#ffe27a;font-weight:400}
+.chip.done{background:rgba(120,190,80,.38)}
+.chip.next{outline:3px solid #ffe27a}
+.chip:active{background:rgba(255,255,255,.28)}
+.area.lock .head canvas{opacity:.45}
+.area.lock h2{color:#a9abd4}
+
+/* 遊ぶ画面 */
+#play .bar{background:rgba(11,16,38,.6)}
+#pclock{font-variant-numeric:tabular-nums;font-size:20px;font-weight:800;min-width:3.6em;text-align:right}
+#info{flex:none;text-align:center;font-size:14px;line-height:1.55;padding:6px 14px 0;color:#dcdcf5;min-height:52px}
+#info b{color:#ffe27a}
+#board{flex:1;min-height:0;touch-action:none;position:relative}
+#toast{position:absolute;left:50%;bottom:4px;transform:translateX(-50%);background:rgba(10,12,40,.94);border:2px solid #ffe27a;border-radius:999px;
+  padding:7px 16px;font-size:14px;font-weight:700;white-space:nowrap;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.on{opacity:1}
+#tools{flex:none;display:flex;gap:10px;justify-content:center;padding:10px 12px 16px}
+#tools button{flex:1;max-width:150px;height:56px;border-radius:16px;font-weight:800;font-size:16px;background:rgba(38,46,120,.95);border:2px solid rgba(255,255,255,.3)}
+#tools button:active{background:rgba(80,92,190,.95)}
+#tools #hint{color:#ffe27a;border-color:rgba(255,226,122,.6)}
+
+/* 上に重ねる窓 */
+#modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(8,10,36,.72);z-index:5;padding:16px}
+#modal.on{display:flex}
+#box{width:100%;max-width:400px;max-height:100%;overflow-y:auto;touch-action:pan-y;background:#181e54;border:2px solid rgba(255,255,255,.22);border-radius:22px;padding:20px 16px;text-align:center}
+#box h2{margin:0;font-size:25px;color:#b8f27a}
+#box p{margin:8px 0;font-size:15.5px;line-height:1.6}
+#box .btnrow{margin-top:14px}
+#box canvas.pic{width:210px;height:140px;border-radius:12px;background:#0e1338;margin-top:10px}
+.stars{font-size:46px;line-height:1.1;letter-spacing:6px;color:rgba(255,255,255,.2)}
+.stars b{color:#ffd23c;font-weight:400;display:inline-block;animation:pop .35s backwards}
+.stars b:nth-child(2){animation-delay:.18s}.stars b:nth-child(3){animation-delay:.36s}
+@keyframes pop{from{transform:scale(0)}70%{transform:scale(1.35)}}
+.rrow{display:flex;align-items:center;gap:8px;text-align:left;font-size:16px;padding:6px 8px;border-radius:10px;font-variant-numeric:tabular-nums}
+.rrow.me{background:rgba(170,235,100,.25)}
+.rrow b{width:1.4em;text-align:right;color:#ffe27a}
+.rrow i{width:13px;height:13px;border-radius:50%;flex:none}
+.rrow span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:700}
+.rrow em{font-style:normal}
+.rrow small{opacity:.85;font-size:13px}
+@media (orientation:landscape) and (max-height:520px){
+  #title{gap:8px}#title h1{font-size:30px}.ch canvas{width:40px;height:40px}#title .btnrow{padding-bottom:10px}
+  #play.on{display:grid;grid-template:auto auto 1fr / 1fr 150px}
+  #play .bar{grid-column:1/3;min-height:44px;padding:4px 12px}
+  #info{grid-column:2;grid-row:2;font-size:12.5px;padding:4px 8px}
+  #board{grid-column:1;grid-row:2/4}
+  #tools{grid-column:2;grid-row:3;flex-direction:column;justify-content:flex-end;padding:6px 10px 10px;gap:7px}
+  #tools button{flex:none;height:44px;width:100%}
+}
+@media (prefers-reduced-motion:reduce){.stars b,input.need{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<section class="screen" id="title"></section>
+<section class="screen" id="map"><div class="bar" id="mapbar"></div><div id="areas"></div></section>
+<section class="screen" id="play">
+  <div class="bar"><button class="sub" id="pback">地図</button><div class="grow" id="pname"></div><button class="sub mute" aria-label="音の入り切り">♪</button><div id="pclock">0:00</div></div>
+  <div id="info"></div>
+  <div id="board"><div id="toast" role="status"></div></div>
+  <div id="tools"><button id="undo">もどす</button><button id="reset">やり直し</button><button id="hint">ヒント</button></div>
+</section>
+<div id="modal"><div id="box" role="dialog" aria-modal="true"></div></div>
+<script src="stages.js?v=1"></script>
+<script src="game.js?v=1"></script>
+</body>
+</html>
