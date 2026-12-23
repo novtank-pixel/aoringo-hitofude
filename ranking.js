@@ -16,7 +16,7 @@ const GAMES = [
     api: GAS('AKfycby3tC4PRFIWFOCkQkchboOPa_bLBPY_hsSuvT1NSXkPR8cPYDq9yjG49M4UBOo4gmnUWA') },
   { id: 'hitofude', dir: 'aoringo-hitofude', name: 'ひとふでナイト', key: 'hitofude', rule: '★の多い順（満点864）', above: byStar, cells: starRow,
     api: GAS('AKfycbxTo0rZftq5pZ1wmigeo8sysRFtbgJTx1ECQsut5cb95JSgLY1Z5qEBc-1xawQzlh6alw') },
-  { id: 'tewake', dir: 'aoringo-tewake', name: 'てわけナイト', key: 'tewake', rule: '★の多い順（満点288）', above: byStar, cells: starRow,
+  { id: 'tewake', dir: 'aoringo-tewake', name: 'てわけナイト', key: 'tewake', rule: '★の多い順（満点864）', above: byStar, cells: starRow,
     api: GAS('AKfycbyGWZPgVbXgS99FsLrFBNIUAAEjuXwLhySjSo-O9SQw9QW5WXpjiG5piVDauiBjV0zwqw') },
 ];
 const CSS = `
