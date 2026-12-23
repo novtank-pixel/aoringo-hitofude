@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 
-const VER = 6;          // 版の番号（index.html の ?v= と ver.txt も同じ数にそろえる）
+const VER = 7;          // 版の番号（index.html の ?v= と ver.txt も同じ数にそろえる）
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxTo0rZftq5pZ1wmigeo8sysRFtbgJTx1ECQsut5cb95JSgLY1Z5qEBc-1xawQzlh6alw/exec';   // 家族の順位表の保存係（Google側）
 const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const $ = id => document.getElementById(id);
@@ -54,6 +54,8 @@ if (!name) {            // 姉妹作（ナイトラン）で使っている名�
 }
 const charOf = id => CHARS.find(c => c.id === id) || CHARS[0];
 const key = (a, i) => (a + 1) + '-' + (i + 1);
+const SET = 12, setOf = i => Math.floor(i / SET), sets = a => Math.ceil(STAGES[a].length / SET);   // 12面で1組。1組そろうと乗り物が全点灯する
+const clearedIn = (a, b) => STAGES[a].slice(b * SET, b * SET + SET).filter((_, i) => me.st[key(a, b * SET + i)]).length;
 const cleared = a => STAGES[a].filter((_, i) => me.st[key(a, i)]).length;
 const starsIn = a => STAGES[a].reduce((s, _, i) => s + ((me.st[key(a, i)] || {}).s || 0), 0);
 const isOpen = a => a === 0 || cleared(a) > 0 || cleared(a - 1) >= OPEN_AT || (OPEN_ALL[a] && Object.keys(me.st).length >= OPEN_ALL[a]);
@@ -244,7 +246,7 @@ function drawCup(r, col) {   // まん中を原点にしたコーヒーカップ
   ctx.fillStyle = '#5b3a24'; ctx.beginPath(); ctx.ellipse(0, -r * 0.4, r * 0.8, r * 0.26, 0, 0, TAU); ctx.fill();
   ctx.strokeStyle = '#fff'; ctx.lineWidth = r * 0.1; ctx.beginPath(); ctx.ellipse(0, -r * 0.4, r * 0.8, r * 0.26, 0, 0, TAU); ctx.stroke();
 }
-const litSet = a => new Set(STAGES[a].map((_, i) => i).filter(i => me && me.st[key(a, i)]));
+const litSet = (a, b) => new Set(Array.from({ length: SET }, (_, i) => i).filter(i => me && me.st[key(a, b * SET + i)]));   // 組 b の、点いている電球
 
 // ---------- 背景 ----------
 let W = 0, H = 0, clock = 0, headTop = 0;   // headTop=題名の上の端
@@ -335,7 +337,7 @@ function advance(c) {
   if (g.bell.has(b)) {
     g.turn = 1; sfx.bell(); buzz(30); FX.shake(0.35); for (const r of [1.2, 2.2, 3.4]) FX.ring(PX(b), PY(b), cs * r, '#ffd23c', 4, 0.5 + r * 0.1);
     for (const [p, q] of st.r) FX.spark((PX(p) + PX(q)) / 2, (PY(p) + PY(q)) / 2, '#fff', 5, 70);
-  } else if (warped) { sfx.warp(); buzz(20); } else if (g.num[b]) { sfx.num(); buzz(20); FX.word(g.num[b] + '番！', PX(b), PY(b) - cs * 0.7, cs * 0.42); FX.ring(PX(b), PY(b), cs * 1.3, '#ffe27a', 5); } else sfx.step(g.path.length, g.chain);
+  } else if (warped) { sfx.warp(); buzz(20); } else if (g.num[b]) { sfx.num(); buzz(20); if (onTrack()) FX.word(g.num[b] + '番！', PX(b), PY(b) - cs * 0.7, cs * 0.42); FX.ring(PX(b), PY(b), cs * 1.3, '#ffe27a', 5); } else sfx.step(g.path.length, g.chain);
   cheer(b);
   const h = head(), hc = cell(h);
   if (![0, 1, 2, 3].some(d => { const x = hc % st.w + DX[d], y = Math.floor(hc / st.w) + DY[d]; return x >= 0 && y >= 0 && x < st.w && y < st.h && !why(h, y * st.w + x); })) toast('行き止まりです。「もどす」か、線の途中をタップ');
@@ -385,8 +387,9 @@ function popIn(c) {
 // 1マス進むごとの火花と波紋
 function trail(from, to) { const x = PX(to), y = PY(to), col = charOf(me.char).apple; FX.ring(x, y, cs * (0.62 + Math.min(g.chain, 24) * 0.02), col, 3, 0.36); FX.spark(x, y, col, 4 + Math.min(6, g.chain >> 2), 90 + Math.min(g.chain, 30) * 3); }
 const CHEER = { 8: 'いいね！', 16: 'のってる！', 24: 'すごい！', 32: 'とまらない！', 44: 'かみわざ！' };
-function cheer(b) {   // 止まらずになぞり続けると、文字が飛び出す
-  const w = CHEER[g.chain]; if (!w) return;
+const onTrack = () => g.path.every((c, i) => c === st.sol[i]);   // 今の線が、正しい道の途中か（答えは1通り）
+function cheer(b) {   // 止まらずになぞり続けると、文字が飛び出す。まちがった道に入っている時は、ほめない
+  const w = CHEER[g.chain]; if (!w || !onTrack()) return;
   FX.word(w, PX(b), PY(b) - cs * 0.9, Math.min(W * 0.085, 44), FX.COLORS[(g.chain >> 3) % 6]); FX.spark(PX(b), PY(b), '#ffe27a', 18, 210, 3.2); FX.ring(PX(b), PY(b), cs * 2, '#fff', 5, 0.55); sfx.kira(); buzz(15);
 }
 // 線の上を流れる電気
@@ -396,7 +399,7 @@ function current(p, jump) {
 }
 // 点灯した時の見せ場。返すのは、結果の窓を出すまでの秒
 function celebrate(pts, cols, before) {
-  const grand = cleared(A) === 12 && before < 12; buzz(grand ? [40, 60, 40, 60, 40, 60, 160] : [30, 50, 80]); sfx.kira();
+  const grand = clearedIn(A, setOf(I)) === SET && before < SET; buzz(grand ? [40, 60, 40, 60, 40, 60, 160] : [30, 50, 80]); sfx.kira();
   return FX.finale({ W, H, pts, cols, cx: bx + st.w * cs / 2, cy: by + st.h * cs / 2, grand, title: grand ? '全点灯！' : '点灯！', sub: grand ? AREAS[A].name + 'に明かりがもどった！' : '', bang: sfx.boom });
 }
 function resize() {
@@ -474,7 +477,7 @@ function giveHint() {
 
 function win() {
   g.done = true; g.pid = null; saveTick(); sfx.win(); const was = AREAS.map((_, i) => isOpen(i));
-  const ms = Math.round(g.ms), k = key(A, I), s = g.hint ? 1 : Math.floor(ms / 1000) <= st.t ? 3 : 2, old = me.st[k], before = cleared(A);
+  const ms = Math.round(g.ms), k = key(A, I), s = g.hint ? 1 : Math.floor(ms / 1000) <= st.t ? 3 : 2, old = me.st[k], before = clearedIn(A, setOf(I));
   const better = !old || s > old.s || (s === old.s && ms < old.t);
   if (better) me.st[k] = { s, t: ms };   // 星が多い方、同じなら速い方を残す
   delete me.ses[k]; persist();
@@ -494,9 +497,9 @@ function showClear(s, ms, old, better, before) {
   for (let i = 0; i < 3; i++) sr.append(el(i < s ? 'b' : 'span', '★'));
   box.push(sr, el('p', mmss(ms) + '（★★★の目標 ' + mmss(st.t * 1000) + '）' + (old && better ? '　自己ベスト！' : '')));
   if (s === 1) box.push(el('p', 'もう一度、ヒントなしで解くと星が増えます。'));
-  box.push(picture(120, 80, 'pic', () => drawRide(A, litSet(A), 0)));
-  const now = cleared(A);
-  if (now === 12 && before < 12) box.push(el('p', '全部の明かりがともりました！', 'gold'));
+  box.push(picture(120, 80, 'pic', () => drawRide(A, litSet(A, setOf(I)), 0)));
+  const now = clearedIn(A, setOf(I));
+  if (now === SET && before < SET) box.push(el('p', '全部の明かりがともりました！', 'gold'));
   for (const ar of g.opened || []) box.push(el('p', '新しいエリア「' + ar.name + '」が開きました！', 'gold'));
   const nx = nextStage(), b = [btn('地図', 'sub', showMap), btn('もう一度', 'sub', () => openStage(A, I))];
   if (nx) b.push(btn('つぎの面', 'main', () => openStage(...nx)));
@@ -560,7 +563,7 @@ function drawBoard() {
     ctx.fillStyle = '#8fe9ff'; ctx.beginPath(); ctx.moveTo(-s * 0.24, -s * 0.07); ctx.lineTo(s * 0.02, -s * 0.07); ctx.lineTo(s * 0.02, -s * 0.18); ctx.lineTo(s * 0.26, 0); ctx.lineTo(s * 0.02, s * 0.18); ctx.lineTo(s * 0.02, s * 0.07); ctx.lineTo(-s * 0.24, s * 0.07); ctx.fill();
     ctx.restore();
   }
-  st.c.forEach(([p, q], j) => { for (const c of [p, q]) { ctx.save(); ctx.translate(X(c) - s * 0.05, Y(c)); drawCup(s * 0.34, ['#ff8fb1', '#ffc93c', '#8fd3ff'][j % 3]); text('ABC'[j], 0, s * 0.09, s * 0.26, '#12183f'); ctx.restore(); } });
+  st.c.forEach(([p, q], j) => { for (const c of [p, q]) { ctx.save(); ctx.translate(X(c) - s * 0.05, Y(c)); drawCup(s * 0.34, ['#ff8fb1', '#ffc93c', '#8fd3ff', '#c9a6ff'][j % 4]); text('ABCD'[j], 0, s * 0.09, s * 0.26, '#12183f'); ctx.restore(); } });
   for (const c of g.bell) {   // 鐘：通るとゆれて鳴る
     const on = g.on.has(c), sw = on ? Math.sin((clock - (g.glow.has(c) ? g.glow.get(c) : -9)) * 16) * Math.max(0, 1 - (clock - (g.glow.has(c) ? g.glow.get(c) : -9)) / 1.2) * 0.6 : FX.calm ? 0 : Math.sin(clock * 2) * 0.06;
     ctx.save(); ctx.translate(X(c), Y(c)); ctx.fillStyle = on ? '#12301a' : '#12183f'; circ(0, 0, s * 0.38); ctx.translate(0, -s * 0.24); ctx.rotate(sw); ctx.fillStyle = on ? '#b8f27a' : '#ffd23c';
@@ -641,16 +644,20 @@ function showMap() {
     const open = isOpen(a), d = el('div', null, 'area' + (open ? '' : ' lock')), hd = el('div', null, 'head'), tx = el('div');
     tx.append(el('h2', (a + 1) + '　' + ar.name), el('p', open ? ar.tip : '「' + AREAS[a - 1].name + '」を' + OPEN_AT + '面' + (OPEN_ALL[a] ? '解くか、全部で' + OPEN_ALL[a] + '面' : '') + '解くと開きます'));
     if (OPEN_ALL[a] && !cleared(a)) tx.firstChild.append(el('small', '新しいしかけ', 'new'));
-    if (open) tx.append(el('p', '点灯 ' + cleared(a) + '/12　★' + starsIn(a) + '/36', 'gold'));
-    hd.append(picture(120, 80, '', () => drawRide(a, litSet(a), 0)), tx); d.append(hd);
+    if (open) tx.append(el('p', '点灯 ' + cleared(a) + '/' + STAGES[a].length + '　★' + starsIn(a) + '/' + STAGES[a].length * 3, 'gold'));
+    const nx = STAGES[a].findIndex((_, i) => !me.st[key(a, i)]);
+    let cur = a === me.last[0] ? setOf(me.last[1]) : setOf(Math.max(0, nx)); if (a === me.last[0] && clearedIn(a, cur) === SET && nx >= 0) cur = setOf(nx);   // 最初に見せる組：遊んでいた組（全部解けていたら、次の面がある組）
+    const pic = () => { const p = picture(120, 80, '', () => drawRide(a, litSet(a, cur), 0)); if (hd.firstChild && hd.firstChild !== tx) hd.firstChild.replaceWith(p); else hd.prepend(p); };
+    hd.append(tx); pic(); d.append(hd);
     if (open) {
-      const chips = el('div', null, 'chips'), nx = STAGES[a].findIndex((_, i) => !me.st[key(a, i)]);
-      STAGES[a].forEach((_, i) => {
-        const r = me.st[key(a, i)], b = btn(String(i + 1), 'chip' + (r ? ' done' : '') + (i === nx ? ' next' : ''), () => openStage(a, i)), s = el('i');
+      const tabs = el('div', null, 'sets'), chips = el('div', null, 'chips');
+      const fill = () => { chips.replaceChildren(); tabs.childNodes.forEach((x, b) => { x.classList.toggle('on', b === cur); x.setAttribute('aria-pressed', b === cur); }); STAGES[a].slice(cur * SET, cur * SET + SET).forEach((_, k) => {
+        const i = cur * SET + k, r = me.st[key(a, i)], b = btn(String(i + 1), 'chip' + (r ? ' done' : '') + (i === nx ? ' next' : ''), () => openStage(a, i)), s = el('i');
         if (r) { s.append(el('b', '★'.repeat(r.s)), '★'.repeat(3 - r.s)); }
         b.setAttribute('aria-label', ar.name + ' ' + (i + 1) + '面' + (r ? ' 星' + r.s : '')); b.append(s); chips.append(b);
-      });
-      d.append(chips);
+      }); };
+      for (let b = 0; b < sets(a); b++) { const n = clearedIn(a, b), x = btn((b * SET + 1) + '〜' + (b * SET + SET), 'set' + (n === SET ? ' full' : ''), () => { cur = b; pic(); fill(); }); x.append(el('i', n === SET ? '全点灯' : n + '/' + SET)); tabs.append(x); }
+      fill(); d.append(tabs, chips);
     }
     if (a === me.last[0]) target = d;
     return d;
