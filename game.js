@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 
-const VER = 10;          // 版の番号（index.html の ?v= と ver.txt も同じ数にそろえる）
+const VER = 11;          // 版の番号（index.html の ?v= と ver.txt も同じ数にそろえる）
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxTo0rZftq5pZ1wmigeo8sysRFtbgJTx1ECQsut5cb95JSgLY1Z5qEBc-1xawQzlh6alw/exec';   // 家族の順位表の保存係（Google側）
 const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const $ = id => document.getElementById(id);
@@ -35,7 +35,27 @@ const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); re
 const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 保存できなくても遊べる */ } };
 const SAVE = 'hitofude_save_v1', UNSENT = 'hitofude_unsent_v1', RANK = 'hitofude_rank_v1';
 // {cur:名前, mute, players:{ "n:名前": {char, st:{"1-1":{s:星,t:ミリ秒}}, ses:{"1-1":{ms,hint}}, last:[エリア,面]} }}
+// iPhone のブラウザは全画面にできないので、ホーム画面に置いてもらう。置き場所ごとに控えが別になるので、進み具合は番地の後ろ（#t=…）に付けて渡す
+const HOME = navigator.standalone === true || !!(window.matchMedia && matchMedia('(display-mode: standalone)').matches), IPHONE = /iPhone|iPod/.test(navigator.userAgent), TIP = IPHONE && !HOME;
+const clean = s => String(s == null ? '' : s).replace(/[\u0000-\u001f]/g, '').trim().slice(0, 8);
+// 1人分：エリアは「_」、面は「.」で区切り、星の数のあとに 0.1 秒きざみの時間（36進）を書く
+const pack = p => STAGES.map((ar, a) => ar.map((_, i) => { const r = p.st[(a + 1) + '-' + (i + 1)]; return r ? r.s + Math.round(r.t / 100).toString(36) : ''; }).join('.').replace(/\.+$/, '')).join('_');
+function unpack(s) {
+  const o = {}; String(s || '').split('_').slice(0, STAGES.length).forEach((ar, a) => ar.split('.').slice(0, STAGES[a].length).forEach((v, i) => { if (/^[1-3][0-9a-z]{1,6}$/.test(v)) o[(a + 1) + '-' + (i + 1)] = { s: +v[0], t: parseInt(v.slice(1), 36) * 100 }; }));
+  return o;
+}
+function carry() {
+  const cur = 'n:' + save.cur, ks = Object.keys(save.players).sort((a, b) => (b === cur) - (a === cur)), out = []; if (!ks.length) return;
+  const url = () => '#t=' + encodeURIComponent(JSON.stringify(out));
+  for (const k of ks) { const p = save.players[k]; out.push([k.slice(2), p.char, pack(p), p.last]); if (out.length > 1 && url().length > 6000) { out.pop(); break; } }   // 番地が長くなりすぎない所まで
+  try { history.replaceState(null, '', url()); } catch (e) { /* 引き継げなくても開ける */ }
+}
 let save = load(SAVE, null);
+if (!save && HOME) try {
+  const m = location.hash.match(/^#t=(.+)$/), list = m ? JSON.parse(decodeURIComponent(m[1])) : [], ps = {}; let cur = '';
+  for (const [n, c, s, l] of list.slice(0, 20)) { const nm = clean(n); if (!nm) continue; cur = cur || nm; const at = [0, 1].map(k => Math.floor(Number((l || [])[k])) || 0); ps['n:' + nm] = { char: CHARS.some(x => x.id === c) ? c : 'oomori', st: unpack(s), ses: {}, last: STAGES[at[0]] && STAGES[at[0]][at[1]] ? at : [0, 0] }; }
+  if (cur) { save = { cur, mute: false, players: ps }; store(SAVE, save); }
+} catch (e) { save = null; /* 渡せなくても、最初から遊べる */ }
 if (!save || typeof save !== 'object' || !save.players) save = { cur: '', mute: false, players: {} };
 const persist = () => store(SAVE, save);
 const P = name => save.players['n:' + name];
@@ -124,7 +144,7 @@ document.addEventListener('click', e => {
 // ---------- 全画面（Galaxy など。iPhone のブラウザにはこの機能がないので、ボタンも出さない） ----------
 const FULL = (() => {
   const root = document.documentElement, req = root.requestFullscreen || root.webkitRequestFullscreen, exit = document.exitFullscreen || document.webkitExitFullscreen, now = () => document.fullscreenElement || document.webkitFullscreenElement;
-  const can = !!req && document.fullscreenEnabled !== false && matchMedia('(pointer:coarse)').matches, KEY = 'aoringo_full_v1';
+  const can = !!req && !IPHONE && document.fullscreenEnabled !== false && matchMedia('(pointer:coarse)').matches, KEY = 'aoringo_full_v1';
   const want = () => can && load(KEY, 1) !== 0;    // 何も選んでいない時は、全画面で遊ぶ
   const enter = () => { if (!want() || now()) return; try { const p = req.call(root, { navigationUI: 'hide' }); if (p && p.catch) p.catch(() => {}); } catch (e) { /* 断られたら今のまま */ } };
   const label = () => document.querySelectorAll('.full').forEach(b => { b.textContent = '全画面 ' + (want() ? 'オン' : 'オフ'); b.classList.toggle('on', want()); b.setAttribute('aria-pressed', want()); });
@@ -145,6 +165,13 @@ const row = (...n) => { const r = el('div', null, 'btnrow'); r.append(...n); ret
 let modalKind = '';
 function openModal(kind, ...nodes) { modalKind = kind; $('box').replaceChildren(...nodes); $('box').scrollTop = 0; $('modal').classList.add('on'); }
 function closeModal() { modalKind = ''; $('modal').classList.remove('on'); }
+// iPhone 用の案内：ホーム画面に置くと、上下のバーが消えてアプリのように開く
+function showGuide() {
+  carry(); const ol = el('ol'), line = /\bLine\//i.test(navigator.userAgent);
+  for (const t of [...(line ? ['LINEの中では追加できません。メニューから、Safariで開き直します。'] : []), 'Safariの共有ボタン（四角に上向きの矢印）を押します。見えない時は「…」の中にあります。', '「ホーム画面に追加」をえらび、「追加」を押します。', 'ホーム画面にできた、光る道と青りんごの絵から開きます。']) ol.append(el('li', t));
+  const pic = el('img', null, 'ico'); pic.src = 'icon.png?v=' + VER; pic.alt = '';
+  openModal('guide', el('h2', 'アプリのように遊ぶには'), pic, ol, el('p', '名前と進み具合は、そのまま引きつぎます。', 'gold'), row(btn('とじる', 'main', closeModal)));
+}
 let screen = '';
 function show(id) { AOTALK.stop(); if (id !== 'play') FX.clear(); screen = id; BGM.set(id === 'play' ? TUNES[A] : 'lantern'); BGM.drums(0); for (const s of ['title', 'map', 'play']) $(s).classList.toggle('on', s === id); closeModal(); resize(); muteLabels(); }
 
@@ -655,7 +682,7 @@ function showTitle() {
     FULL.enter(); name = n; inp.blur(); ensurePlayer(n, charId); me = P(n); if (Object.keys(me.st).length) submit(); showMap();
   };
   inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) go(); });
-  t.replaceChildren(h, el('p', '一筆でなぞって、夜の遊園地に明かりをともそう'), chars, lab, again, row(btn('ランキング', 'sub', showRank), btn('あそぶ', 'main', go), btn('', 'sub bgm', () => setSound(soundMode() === 0 ? 1 : 0)), ...(FULL.can ? [btn('', 'sub full', FULL.toggle)] : []), el('span', 'ver.' + VER, 'ver')), AORINGO.links('hitofude'));
+  t.replaceChildren(h, el('p', '一筆でなぞって、夜の遊園地に明かりをともそう'), chars, lab, again, row(btn('ランキング', 'sub', showRank), btn('あそぶ', 'main', go), btn('', 'sub bgm', () => setSound(soundMode() === 0 ? 1 : 0)), ...(TIP ? [btn('全画面', 'sub tip', showGuide)] : FULL.can && !HOME ? [btn('', 'sub full', FULL.toggle)] : []), el('span', 'ver.' + VER, 'ver')), AORINGO.links('hitofude'));
   show('title'); FULL.label(); resize();
 }
 function showMap() {
