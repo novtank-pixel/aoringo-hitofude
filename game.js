@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 
-const VER = 5;          // 版の番号（index.html の ?v= と ver.txt も同じ数にそろえる）
+const VER = 6;          // 版の番号（index.html の ?v= と ver.txt も同じ数にそろえる）
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxTo0rZftq5pZ1wmigeo8sysRFtbgJTx1ECQsut5cb95JSgLY1Z5qEBc-1xawQzlh6alw/exec';   // 家族の順位表の保存係（Google側）
 const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const $ = id => document.getElementById(id);
@@ -143,7 +143,7 @@ function rrPath(x, y, w, h, r) {
 }
 const rr = (x, y, w, h, r) => { rrPath(x, y, w, h, r); ctx.fill(); };
 function text(s, x, y, size, col) {
-  ctx.font = `800 ${size}px "Hiragino Sans","Noto Sans JP",system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = `800 ${size}px "Kaisei Decol","Hiragino Mincho ProN","Noto Serif JP",serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillStyle = col; ctx.fillText(s, x, y); ctx.textBaseline = 'alphabetic';
 }
 function drawApple(x, y, r, body, hi) {

@@ -72,7 +72,7 @@ function draw(ctx, W, H) {
   if (flashV > 0) { ctx.globalAlpha = Math.min(0.5, flashV); ctx.fillStyle = flashC; ctx.fillRect(0, 0, W, H); }
   for (const w of words) {
     const k = w.t / w.life, z = calm ? 1 : k < 0.16 ? 0.3 + k / 0.16 * 0.95 : k < 0.26 ? 1.25 - (k - 0.16) / 0.1 * 0.25 : 1;
-    ctx.save(); ctx.globalAlpha = k > 0.75 ? (1 - k) * 4 : 1; ctx.font = `900 ${w.size}px "Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.save(); ctx.globalAlpha = k > 0.75 ? (1 - k) * 4 : 1; ctx.font = `900 ${w.size}px "Kaisei Decol","Hiragino Mincho ProN","Noto Serif JP",serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const half = ctx.measureText(w.s).width / 2 * 1.05; ctx.translate(Math.min(Math.max(w.x, half + 8), W - half - 8), w.y - (calm ? 0 : k * w.size * 0.5)); ctx.scale(z, z);
     ctx.lineJoin = 'round'; ctx.lineWidth = w.size * 0.24; ctx.strokeStyle = '#12183f'; ctx.strokeText(w.s, 0, 0); ctx.fillStyle = w.col; ctx.fillText(w.s, 0, 0); ctx.restore();
   }
