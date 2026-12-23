@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 
-const VER = 9;          // 版の番号（index.html の ?v= と ver.txt も同じ数にそろえる）
+const VER = 10;          // 版の番号（index.html の ?v= と ver.txt も同じ数にそろえる）
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxTo0rZftq5pZ1wmigeo8sysRFtbgJTx1ECQsut5cb95JSgLY1Z5qEBc-1xawQzlh6alw/exec';   // 家族の順位表の保存係（Google側）
 const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const $ = id => document.getElementById(id);
@@ -121,6 +121,17 @@ document.addEventListener('click', e => {
   setSound((soundMode() + 1) % 3); if (screen === 'play') toast(SOUND[soundMode()][1]);
 });
 
+// ---------- 全画面（Galaxy など。iPhone のブラウザにはこの機能がないので、ボタンも出さない） ----------
+const FULL = (() => {
+  const root = document.documentElement, req = root.requestFullscreen || root.webkitRequestFullscreen, exit = document.exitFullscreen || document.webkitExitFullscreen, now = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const can = !!req && document.fullscreenEnabled !== false && matchMedia('(pointer:coarse)').matches, KEY = 'aoringo_full_v1';
+  const want = () => can && load(KEY, 1) !== 0;    // 何も選んでいない時は、全画面で遊ぶ
+  const enter = () => { if (!want() || now()) return; try { const p = req.call(root, { navigationUI: 'hide' }); if (p && p.catch) p.catch(() => {}); } catch (e) { /* 断られたら今のまま */ } };
+  const label = () => document.querySelectorAll('.full').forEach(b => { b.textContent = '全画面 ' + (want() ? 'オン' : 'オフ'); b.classList.toggle('on', want()); b.setAttribute('aria-pressed', want()); });
+  for (const t of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(t, () => setTimeout(resize, 60));
+  return { can, enter, label, toggle() { const on = !want(); store(KEY, on ? 1 : 0); if (on) enter(); else if (now()) try { exit.call(document); } catch (e) { /* そのまま */ } label(); } };
+})();
+
 // ---------- 部品 ----------
 function el(tag, text, cls) {
   const e = document.createElement(tag);
@@ -135,7 +146,7 @@ let modalKind = '';
 function openModal(kind, ...nodes) { modalKind = kind; $('box').replaceChildren(...nodes); $('box').scrollTop = 0; $('modal').classList.add('on'); }
 function closeModal() { modalKind = ''; $('modal').classList.remove('on'); }
 let screen = '';
-function show(id) { if (id !== 'play') FX.clear(); screen = id; BGM.set(id === 'play' ? TUNES[A] : 'lantern'); BGM.drums(0); for (const s of ['title', 'map', 'play']) $(s).classList.toggle('on', s === id); closeModal(); resize(); muteLabels(); }
+function show(id) { AOTALK.stop(); if (id !== 'play') FX.clear(); screen = id; BGM.set(id === 'play' ? TUNES[A] : 'lantern'); BGM.drums(0); for (const s of ['title', 'map', 'play']) $(s).classList.toggle('on', s === id); closeModal(); resize(); muteLabels(); }
 
 // ---------- 絵 ----------
 const circ = (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); };
@@ -484,7 +495,18 @@ function win() {
   submit();
   g.opened = AREAS.filter((_, i) => !was[i] && isOpen(i));
   const wait = celebrate(g.path.map(c => [PX(c), PY(c)]), [charOf(me.char).apple, '#ffe27a', '#fff'], before), mine = g;
-  setTimeout(() => { if (g === mine && screen === 'play') showClear(s, ms, old, better, before); }, wait * 1000);
+  setTimeout(() => { if (g === mine && screen === 'play') chat(scenes(old, before), SKY[A], () => { if (g === mine && screen === 'play') showClear(s, ms, old, better, before); }); }, wait * 1000);
+}
+// ---------- 3人のおしゃべり（talk.js・serifu.js） ----------
+const chat = (lines, sky, done) => AOTALK.play({ lines, sky, snd: (f, d, v, delay, type, to) => tone(f, d, v, delay || 0, type || 'sine', to || f), done });
+function scenes(old, before) {   // 今の面を解いたことで来た「区切り」の場面。なければ空
+  if (old) return []; const S = AOSERIFU, all = Object.keys(me.st).length, l = [];   // 前に解いた面では出さない
+  if (all === STAGES.flat().length) return S.all;
+  if (all === 1) l.push(...S.first('hitofude'));
+  if (clearedIn(A, setOf(I)) === SET && before < SET) l.push(...S.set('hitofude', A, setOf(I)));
+  if (all === STAGES.flat().length / 2) l.push(...S.half);
+  for (const ar of g.opened || []) l.push(...S.open('hitofude', AREAS.indexOf(ar)));
+  return l;
 }
 function nextStage() {
   for (let i = I + 1; i < STAGES[A].length; i++) if (!me.st[key(A, i)]) return [A, i];
@@ -497,7 +519,7 @@ function showClear(s, ms, old, better, before) {
   for (let i = 0; i < 3; i++) sr.append(el(i < s ? 'b' : 'span', '★'));
   box.push(sr, el('p', mmss(ms) + '（★★★の目標 ' + mmss(st.t * 1000) + '）' + (old && better ? '　自己ベスト！' : '')));
   if (s === 1) box.push(el('p', 'もう一度、ヒントなしで解くと星が増えます。'));
-  box.push(picture(120, 80, 'pic', () => drawRide(A, litSet(A, setOf(I)), 0)));
+  const duo = el('div', null, 'duo'); duo.append(AOTALK.mini(AOSERIFU.star(s, old && better)), picture(120, 80, 'pic', () => drawRide(A, litSet(A, setOf(I)), 0))); box.push(duo);
   const now = clearedIn(A, setOf(I));
   if (now === SET && before < SET) box.push(el('p', '全部の明かりがともりました！', 'gold'));
   for (const ar of g.opened || []) box.push(el('p', '新しいエリア「' + ar.name + '」が開きました！', 'gold'));
@@ -630,11 +652,11 @@ function showTitle() {
   const go = () => {
     const n = inp.value.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 8);
     if (!n) { inp.classList.remove('need'); void inp.offsetWidth; inp.classList.add('need'); inp.focus(); return; }
-    name = n; inp.blur(); ensurePlayer(n, charId); me = P(n); if (Object.keys(me.st).length) submit(); showMap();
+    FULL.enter(); name = n; inp.blur(); ensurePlayer(n, charId); me = P(n); if (Object.keys(me.st).length) submit(); showMap();
   };
   inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) go(); });
-  t.replaceChildren(h, el('p', '一筆でなぞって、夜の遊園地に明かりをともそう'), chars, lab, again, row(btn('ランキング', 'sub', showRank), btn('あそぶ', 'main', go), btn('', 'sub bgm', () => setSound(soundMode() === 0 ? 1 : 0)), el('span', 'ver.' + VER, 'ver')), AORINGO.links('hitofude'));
-  show('title');
+  t.replaceChildren(h, el('p', '一筆でなぞって、夜の遊園地に明かりをともそう'), chars, lab, again, row(btn('ランキング', 'sub', showRank), btn('あそぶ', 'main', go), btn('', 'sub bgm', () => setSound(soundMode() === 0 ? 1 : 0)), ...(FULL.can ? [btn('', 'sub full', FULL.toggle)] : []), el('span', 'ver.' + VER, 'ver')), AORINGO.links('hitofude'));
+  show('title'); FULL.label(); resize();
 }
 function showMap() {
   const tt = totals(), bar = $('mapbar');
@@ -702,7 +724,7 @@ async function sync() {
 function showRank() { sync(); AORINGO.open('hitofude', name); }   // 3つのゲーム共通の画面（ranking.js）
 async function checkUpdate() {   // 新しい版が置かれていたら、遊んでいない時に自動で読み込み直す（同じ版には1回だけ）
   try {
-    const idle = () => !document.hidden && screen !== 'play' && !modalKind && !AORINGO.isOpen() && !(document.activeElement && document.activeElement.tagName === 'INPUT');
+    const idle = () => !document.hidden && screen !== 'play' && !modalKind && !AOTALK.on && !AORINGO.isOpen() && !(document.activeElement && document.activeElement.tagName === 'INPUT');
     if (!idle()) return;
     const r = await within(fetch('ver.txt?t=' + Date.now()), 10000); if (!r.ok) return;
     const v = parseInt(await r.text(), 10);
