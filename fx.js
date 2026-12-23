@@ -130,19 +130,12 @@ function bridge(ctx, s, part, col, clock) {
 // 背景の空の色：エリアごとに変える
 const SKY = { night: ['#0b1026', '#1f1b57', '#4a2a72'], green: ['#07161f', '#12384a', '#1f5f50'], blue: ['#080f2c', '#163274', '#2b6a9c'], rose: ['#160b2c', '#4a1f5e', '#a14a6c'], violet: ['#0a0c2a', '#2b2478', '#7a47a8'], gold: ['#0c0c24', '#33205c', '#9a5a55'], ark: ['#05101f', '#0c325c', '#1f6e8e'], sea: ['#031a28', '#06445a', '#0c7a80'], king: ['#07050e', '#24103c', '#661c48'] };
 function sky(ctx, W, H, kind) { const c = SKY[kind] || SKY.night, g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, c[0]); g.addColorStop(0.65, c[1]); g.addColorStop(1, c[2]); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
-// 点灯した時の見せ場。大当たり（エリア全部）なら長く派手に。終わるまでの秒を返す
-function finale(o) {                     // {W,H,pts:[[x,y]…線の順],cols,cx,cy,grand,title,sub,bang}
-  const m = Math.min(o.W, o.H), step = Math.min(0.03, 0.6 / o.pts.length);
-  o.pts.forEach(([x, y], i) => { rings.push({ x, y, r: m * 0.07, col: o.cols[i % o.cols.length], w: 4, life: 0.4, t: -i * step }); if (!calm && i % 2 === 0) for (let k = 0; k < 3; k++) { const a = rnd(0, TAU), v = rnd(60, 150); add({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, g: 120, life: rnd(0.4, 0.8), t: -i * step, col: o.cols[i % o.cols.length], r: 2.6, kind: k ? 0 : 1 }); } });
-  words = [];                            // なぞり中の文字を片づけてから
-  flash(0.45, '#fff6c9'); shake(o.grand ? 1 : 0.6);
-  words.push({ s: o.title, x: o.cx, y: o.cy, size: Math.min(o.W * 0.17, 96), col: '#ffe27a', life: o.grand ? 2.6 : 1.35, t: 0 });
-  if (o.sub) words.push({ s: o.sub, x: o.cx, y: o.cy + Math.min(o.W * 0.15, 84), size: Math.min(o.W * 0.066, 36), col: '#fff', life: 2.4, t: 0 });
-  for (let i = 0; i < (o.grand ? 5 : 3); i++) beam(o.W * (0.12 + 0.76 * (i / (o.grand ? 4 : 2))), o.H, COLORS[i % COLORS.length]);
-  const n = calm ? 3 : o.grand ? 17 : 6;
-  for (let i = 0; i < n; i++) shell(o.W * rnd(0.12, 0.88), o.H * rnd(0.1, 0.42), i * (o.grand ? 0.17 : 0.13), { from: o.H, size: m * rnd(0.16, 0.27), kind: i === 0 ? 4 : undefined, up: 0.45, bang: o.bang });
-  if (o.grand) { confetti(o.W, 90); shell(o.cx, o.H * 0.3, 2.5, { from: o.H, size: m * 0.42, kind: 4, col: '#9be15d', bang: o.bang }); }
-  return calm ? 0.9 : o.grand ? 3.6 : 1.45;
+// 点灯した瞬間：なぞった道に、光が走っていく。終わるまでの秒を返す（このあと show.js のお祝いの舞台へ）
+function route(o) {                      // {W,H,pts:[[x,y]…線の順],cols}
+  const m = Math.min(o.W, o.H), step = Math.min(0.05, 0.75 / o.pts.length);
+  o.pts.forEach(([x, y], i) => { rings.push({ x, y, r: m * 0.08, col: o.cols[i % o.cols.length], w: 4, life: 0.45, t: -i * step }); if (!calm) for (let k = 0; k < 3; k++) { const a = rnd(0, TAU), v = rnd(60, 160); add({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, g: 120, life: rnd(0.4, 0.8), t: -i * step, col: o.cols[i % o.cols.length], r: 2.6, kind: k ? 0 : 1 }); } });
+  words = []; flash(0.4, '#fff6c9'); shake(0.5); for (let i = 0; i < 3; i++) beam(o.W * (0.12 + 0.38 * i), o.H, COLORS[i]);
+  return calm ? 0.3 : 0.95;
 }
-return { scene, spots: (k, t) => SPOTS[k](t), bridge, sky, finale, clear, spark, ring, word, flash, shake, burst, shell, confetti, beam, step, quakeXY, drawBack, draw, calm, COLORS, get busy() { return bits.length + shells.length + rings.length + words.length; } };
+return { SKY, scene, spots: (k, t) => SPOTS[k](t), bridge, sky, route, clear, spark, ring, word, flash, shake, burst, shell, confetti, beam, step, quakeXY, drawBack, draw, calm, COLORS, get busy() { return bits.length + shells.length + rings.length + words.length; } };
 })();

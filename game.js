@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 
-const VER = 11;          // 版の番号（index.html の ?v= と ver.txt も同じ数にそろえる）
+const VER = 12;          // 版の番号（index.html の ?v= と ver.txt も同じ数にそろえる）
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxTo0rZftq5pZ1wmigeo8sysRFtbgJTx1ECQsut5cb95JSgLY1Z5qEBc-1xawQzlh6alw/exec';   // 家族の順位表の保存係（Google側）
 const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const $ = id => document.getElementById(id);
@@ -173,7 +173,7 @@ function showGuide() {
   openModal('guide', el('h2', 'アプリのように遊ぶには'), pic, ol, el('p', '名前と進み具合は、そのまま引きつぎます。', 'gold'), row(btn('とじる', 'main', closeModal)));
 }
 let screen = '';
-function show(id) { AOTALK.stop(); if (id !== 'play') FX.clear(); screen = id; BGM.set(id === 'play' ? TUNES[A] : 'lantern'); BGM.drums(0); for (const s of ['title', 'map', 'play']) $(s).classList.toggle('on', s === id); closeModal(); resize(); muteLabels(); }
+function show(id) { AOTALK.stop(); partyOff(); if (id !== 'play') FX.clear(); screen = id; if (id !== 'title') showOff(); BGM.set(id === 'play' ? TUNES[A] : 'lantern'); BGM.drums(0); for (const s of ['title', 'map', 'play']) $(s).classList.toggle('on', s === id); closeModal(); resize(); muteLabels(); }
 
 // ---------- 絵 ----------
 const circ = (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); };
@@ -287,7 +287,7 @@ function drawCup(r, col) {   // まん中を原点にしたコーヒーカップ
 const litSet = (a, b) => new Set(Array.from({ length: SET }, (_, i) => i).filter(i => me && me.st[key(a, b * SET + i)]));   // 組 b の、点いている電球
 
 // ---------- 背景 ----------
-let W = 0, H = 0, clock = 0, headTop = 0;   // headTop=題名の上の端
+let W = 0, H = 0, clock = 0;
 const calm = FX.calm;
 const stars = Array.from({ length: 70 }, (_, i) => ({ x: Math.abs(Math.sin(i * 127.1 + 3) * 43758.5) % 1, y: Math.abs(Math.sin(i * 311.7 + 1) * 24634.6) % 1 * 0.8, r: 0.7 + (i % 3) * 0.5, p: i * 1.7, s: 0.8 + (i % 5) * 0.4 }));
 function drawBG() {
@@ -300,12 +300,6 @@ function drawBG() {
     ctx.save(); ctx.globalAlpha = 1; ctx.translate((wide ? W * 0.42 : W / 2) - 60 * k, base - 72 * k - hop); ctx.scale(k, k); drawRide(A, new Set(Array.from({ length: n }, (_, i) => i)), calm ? 0 : clock, false); ctx.restore();
     ctx.globalAlpha = g.done ? 0.1 : 0.42; FX.sky(ctx, W, H, SKY[A]); ctx.globalAlpha = 1;   // 盤より前に出ないように、空の色をうすく重ねる
   }
-  if (screen !== 'title') return;
-  ctx.fillStyle = '#fff6c9'; circ(W * 0.84, H * 0.1, 17);
-  const y = Math.max(H * 0.04, 14), s = Math.min(W / 132, (headTop - y - 6) / 72), all = new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
-  if (s < 0.6) return;   // 横向きなどで場所がない時は描かない
-  ctx.fillStyle = '#1c1a55'; ctx.beginPath(); ctx.ellipse(W / 2, y + 72 * s + H, W * 1.3, H, 0, 0, TAU); ctx.fill();   // 丘
-  ctx.save(); ctx.translate(W / 2 - 60 * s, y); ctx.scale(s, s); drawRide(4, all, calm ? 0 : clock, false); ctx.restore();
 }
 
 // ---------- 遊ぶところ ----------
@@ -436,16 +430,34 @@ function current(p, jump) {
   for (let i = 0; i < n; i++) { const u = (clock * (g.done ? 16 : 7) + i * p.length / n) % (p.length - 1), a = Math.floor(u), f = u - a; if (jump(a + 1)) continue; const x = PX(p[a]) + (PX(p[a + 1]) - PX(p[a])) * f, y = PY(p[a]) + (PY(p[a + 1]) - PY(p[a])) * f; ctx.fillStyle = '#fff'; ctx.globalAlpha = 0.35; circ(x, y, cs * 0.17); ctx.globalAlpha = 1; circ(x, y, cs * 0.08); }
 }
 // 点灯した時の見せ場。返すのは、結果の窓を出すまでの秒
-function celebrate(pts, cols, before) {
-  const grand = clearedIn(A, setOf(I)) === SET && before < SET; buzz(grand ? [40, 60, 40, 60, 40, 60, 160] : [30, 50, 80]); sfx.kira();
-  return FX.finale({ W, H, pts, cols, cx: bx + st.w * cs / 2, cy: by + st.h * cs / 2, grand, title: grand ? '全点灯！' : '点灯！', sub: grand ? AREAS[A].name + 'に明かりがもどった！' : '', bang: sfx.boom });
+// 点灯した時のお祝い：盤の光が走る → 専用の舞台（show.js）。さわるといつでも飛ばせる
+let partyOn = false, partyT = 0, partyDone = null;
+const IWAI = ['おめでとう！', 'すばらしい！', 'キラキラだね！', 'きれいに ともったね！', 'みんなで お祝いだ！'];
+function celebrate(pts, cols, before, old, s, done) {
+  const set = clearedIn(A, setOf(I)) === SET && before < SET, all = !old && Object.keys(me.st).length === STAGES.flat().length, level = all ? 2 : set || g.opened.length ? 1 : 0;
+  buzz(level ? [40, 60, 40, 60, 40, 60, 160] : [30, 50, 80]); sfx.kira(); BGM.on(false); partyDone = done; $('skip').classList.add('on');
+  const wait = FX.route({ W, H, pts, cols });
+  partyT = setTimeout(() => partyGo({ level, stars: s, title: all ? '全面クリア！' : set ? '全点灯！' : '点灯！', sub: all ? '夜の遊園地が ぜんぶ光った！' : set ? AREAS[A].name + 'に明かりがもどった！' : IWAI[Math.floor(Math.random() * IWAI.length)] }), wait * 1000);
 }
+function partyGo(o) {
+  const a = A, use = f => (c, ...v) => { const keep = ctx; ctx = c; try { f(...v); } finally { ctx = keep; } };
+  partyOn = true; FX.clear(); document.body.classList.add('party'); AOSHOW.lead(Math.max(0, CHARS.findIndex(c => c.id === me.char)));
+  AOSHOW.party({ ...o, sky: FX.SKY[SKY[a]] || FX.SKY.night, hero: use((i, s) => drawChar(CHARS[i], s)), ride: use((n, t) => drawRide(a, new Set(Array.from({ length: n }, (_, i) => i)), t, false)), bang: () => sfx.boom(), end: partyFin,
+    cue: (k, n, d, top) => { if (k === 'note') { const f = 440 * Math.pow(2, (n - 69) / 12); if (top) { tone(f, d + 0.12, 0.085, 0, 'triangle'); tone(f * 2, d * 0.7, 0.022); tone(f / 2, d, 0.03, 0, 'triangle'); } else { tone(f, d, 0.12, 0, 'triangle'); hit(1.9, 0.35, BEAT8); } } else if (k === 'char') hit(0.9 + n * 0.12, 1.2); else if (k === 'star') { [1, 1.5, 2].forEach((m, i) => tone(988 * m * UP[n - 1], 0.5, 0.05, i * 0.03)); hit(1.4 + n * 0.2, 1.2); buzz(25); } else hit(0.5, 1.4); } });
+  resize();
+}
+const BEAT8 = 0.18;
+function partyFin() { clearTimeout(partyT); $('skip').classList.remove('on'); BGM.on(soundMode() === 0); const f = partyDone; partyDone = null; if (f) f(); }   // 終わった・飛ばした → おしゃべりか結果へ
+function partySkip() { if (!partyDone) return; clearTimeout(partyT); if (partyOn) { AOSHOW.skip(); return; } partyGo({ level: 0, stars: 0, title: '点灯！', sub: '' }); AOSHOW.skip(); }
+function partyOff() { clearTimeout(partyT); if (partyDone) { partyDone = null; BGM.on(soundMode() === 0); } $('skip').classList.remove('on'); if (partyOn) { partyOn = false; AOSHOW.stop(); document.body.classList.remove('party'); } }
+$('skip').onclick = partySkip;
 function resize() {
   W = innerWidth; H = innerHeight;
   const dpr = Math.min(devicePixelRatio || 1, 3), w = Math.round(W * dpr), h = Math.round(H * dpr);
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
   gctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  if (screen === 'title') { const t = $('title').querySelector('h1 small'); if (t) headTop = t.getBoundingClientRect().top; }
+  if (screen === 'title') showSize();
+  if (partyOn) AOSHOW.resize(W, H, devicePixelRatio, H * (W <= H ? 0.7 : 0.8), W <= H);
   if (screen === 'play' && st) {
     const r = board.getBoundingClientRect();
     cs = Math.max(20, Math.min((r.width - 20) / st.w, (r.height - 20) / st.h, 78));
@@ -521,8 +533,7 @@ function win() {
   delete me.ses[k]; persist();
   submit();
   g.opened = AREAS.filter((_, i) => !was[i] && isOpen(i));
-  const wait = celebrate(g.path.map(c => [PX(c), PY(c)]), [charOf(me.char).apple, '#ffe27a', '#fff'], before), mine = g;
-  setTimeout(() => { if (g === mine && screen === 'play') chat(scenes(old, before), SKY[A], () => { if (g === mine && screen === 'play') showClear(s, ms, old, better, before); }); }, wait * 1000);
+  const mine = g; celebrate(g.path.map(c => [PX(c), PY(c)]), [charOf(me.char).apple, '#ffe27a', '#fff'], before, old, s, () => { if (g === mine && screen === 'play') chat(scenes(old, before), SKY[A], () => { if (g === mine && screen === 'play') showClear(s, ms, old, better, before); }); });
 }
 // ---------- 3人のおしゃべり（talk.js・serifu.js） ----------
 const chat = (lines, sky, done) => AOTALK.play({ lines, sky, snd: (f, d, v, delay, type, to) => tone(f, d, v, delay || 0, type || 'sine', to || f), done });
@@ -553,8 +564,7 @@ function showClear(s, ms, old, better, before) {
   const nx = nextStage(), b = [btn('地図', 'sub', showMap), btn('もう一度', 'sub', () => openStage(A, I))];
   if (nx) b.push(btn('つぎの面', 'main', () => openStage(...nx)));
   box.push(row(...b));
-  openModal('clear', ...box);
-  if (s === 3) FX.confetti(W, 60);
+  openModal('clear', ...box); $('box').classList.add('hold'); setTimeout(() => $('box').classList.remove('hold'), 350);   // 続けてさわった指で、ボタンまで押してしまわないように
 }
 
 function saveTick() { const n = performance.now(); if (g) { if (!g.done && !document.hidden) g.ms += Math.min(1000, n - g.lastTick); g.lastTick = n; } }
@@ -653,12 +663,13 @@ function drawBoard() {
   ctx.globalAlpha = 1;
 }
 
-let lastT = 0, lastDraw = 0, lastSave = 0, nextShow = 1;
+let lastT = 0, lastDraw = 0, lastSave = 0;
 function drawAll() { drawBG(); if (screen === 'play' && g) drawBoard(); FX.draw(ctx, W, H); }
 function frame(ts) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (ts - lastT) / 1000 || 0); lastT = ts; clock += dt; FX.step(dt);
-  if (screen === 'title' && !calm && (nextShow -= dt) < 0) { nextShow = 1.4 + Math.random() * 1.6; FX.shell(W * (0.1 + 0.8 * Math.random()), H * (0.06 + 0.24 * Math.random()), 0, { from: H * 0.6, size: Math.min(W, H) * (0.1 + 0.09 * Math.random()) }); }   // はじめの画面でも花火が上がる
+  if (screen === 'title') { AOSHOW.step(AORINGO.isOpen() ? 0 : dt); return; }   // はじめの画面は show.js が描く
+  if (partyOn) { if (!AOTALK.on) AOSHOW.step(dt); return; }   // お祝いの舞台も show.js が描く
   if (screen !== 'play' && ts - lastDraw < 48) return;   // 遊んでいない時は軽く
   lastDraw = ts;
   if (screen === 'play' && g) {
@@ -669,11 +680,33 @@ function frame(ts) {
   drawAll();
 }
 
+// ---------- はじめの画面の花火大会（show.js） ----------
+// 題名は1文字ずつはずむ
+function logo(s) { const h = el('h1'); h.setAttribute('aria-label', 'あおりんご ' + s); h.append(el('small', 'あおりんご')); [...s].forEach((ch, i) => { const a = el('span', null, 'l'); a.style.setProperty('--i', i); a.append(el('i', ch)); h.append(a); }); return h; }
+function showSize() {   // 地面の高さは、縦長の画面では題名のすぐ上に合わせる
+  const h1 = $('title').querySelector('h1'), port = W <= H; AOSHOW.resize(W, H, devicePixelRatio, port && h1 ? Math.max(H * 0.26, h1.offsetTop + parseFloat(getComputedStyle(h1).paddingTop) - 20) : H * 0.93, port);
+}
+let opened = false, openT = 0;
+function opening() { opened = true; if (calm) return; $('title').classList.add('op'); AOSHOW.opening(4.2); openT = setTimeout(openDone, 4200); }   // はじめて開いた時だけ、花火と題名を見せてからメニューを出す（さわるとすぐ出る）
+function openDone() {   // さわった指が、出てきたボタンまで押してしまわないように、少しだけ待つ
+  clearTimeout(openT); AOSHOW.opening(0); const c = $('title').classList; if (!c.contains('op')) return; c.replace('op', 'hold'); setTimeout(() => c.remove('hold'), 380);
+}
+function showOn() {
+  document.body.classList.add('ttl'); showSize(); AOSHOW.lead(CHARS.findIndex(c => c.id === charId));
+  AOSHOW.start({ bang: size => { const v = Math.min(0.03, size / 2600); tone(150 + Math.random() * 40, 0.32, v * 1.6, 0, 'triangle', 46); tone(1500 + Math.random() * 900, 0.12, v * 0.22, 0.05, 'triangle', 500); },
+    hero: (c, i, s) => { const keep = ctx; ctx = c; try { drawChar(CHARS[i], s); } finally { ctx = keep; } } });
+}
+function showOff() { openDone(); AOSHOW.stop(); document.body.classList.remove('ttl'); }
+document.addEventListener('pointerdown', e => {
+  if (screen !== 'title' || modalKind || AOTALK.on || AORINGO.isOpen()) return;
+  if ($('title').classList.contains('op')) openDone(); else if (!e.target.closest('button,input,label,a')) AOSHOW.tap(e.clientX, e.clientY);   // 夜空をさわると花火
+});
+
 // ---------- 画面 ----------
 function showTitle() {
-  const t = $('title'), h = el('h1', 'ひとふでナイト'); h.prepend(el('small', 'あおりんご'));
+  const t = $('title'), h = logo('ひとふでナイト');
   const chars = el('div', null, 'chars');
-  CHARS.forEach(c => { const b = btn(null, 'ch' + (c.id === charId ? ' on' : ''), () => { charId = c.id; chars.childNodes.forEach((x, i) => x.classList.toggle('on', CHARS[i].id === charId)); }); b.append(charPic(c), el('span', c.name)); chars.append(b); });
+  CHARS.forEach(c => { const b = btn(null, 'ch' + (c.id === charId ? ' on' : ''), () => { charId = c.id; chars.childNodes.forEach((x, i) => x.classList.toggle('on', CHARS[i].id === charId)); AOSHOW.lead(CHARS.indexOf(c)); }); b.append(charPic(c), el('span', c.name)); chars.append(b); });
   const lab = el('label', 'なまえ', 'namebox'), inp = el('input'); inp.type = 'text'; inp.maxLength = 8; inp.autocomplete = 'off'; inp.placeholder = 'いれてね'; inp.value = name; lab.append(inp);
   const again = el('p'); const note = () => { const n = inp.value.trim().slice(0, 8), p = P(n); again.textContent = p ? n + ' のつづき：' + Object.keys(p.st).length + '面' : '名前ごとに進み具合を分けて残します。'; }; inp.addEventListener('input', () => { inp.classList.remove('need'); note(); }); note();
   const go = () => {
@@ -683,7 +716,7 @@ function showTitle() {
   };
   inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) go(); });
   t.replaceChildren(h, el('p', '一筆でなぞって、夜の遊園地に明かりをともそう'), chars, lab, again, row(btn('ランキング', 'sub', showRank), btn('あそぶ', 'main', go), btn('', 'sub bgm', () => setSound(soundMode() === 0 ? 1 : 0)), ...(TIP ? [btn('全画面', 'sub tip', showGuide)] : FULL.can && !HOME ? [btn('', 'sub full', FULL.toggle)] : []), el('span', 'ver.' + VER, 'ver')), AORINGO.links('hitofude'));
-  show('title'); FULL.label(); resize();
+  show('title'); FULL.label(); resize(); showOn(); if (!opened) opening();
 }
 function showMap() {
   const tt = totals(), bar = $('mapbar');
@@ -766,6 +799,6 @@ addEventListener('online', () => sync());
 setInterval(() => { if (!document.hidden && listOf(UNSENT).length) sync(); }, 20000);
 if (!LOCAL) setInterval(checkUpdate, 60000);
 
-showTitle(); sync(); checkUpdate(); requestAnimationFrame(frame);
+AOSHOW.attach($('show'), 'hitofude'); showTitle(); sync(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (screen === 'title') showSize(); }); checkUpdate(); requestAnimationFrame(frame);
 if (LOCAL) window.__game = { get g() { return g; }, get st() { return st; }, get me() { return me; }, openStage, why, cell, showMap, center: c => [PX(c), PY(c)], sync, fx: FX, draw: () => { drawAll(); } };
 })();
