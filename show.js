@@ -161,8 +161,8 @@ function carousel() {
   starAt(x, ap - 5 * k, 10 * k, '#ffe27a', Math.sin(t) * 0.3);
 }
 
-// ---------- お祝いの舞台（ひとふで・てわけ） ----------
-// AOSHOW.party({ hero, bang, ride, cue, end, level, title, sub, stars, sky })：level 0＝1面 / 1＝12面そろった・エリアが開いた / 2＝全部の面。終わると end() を呼び、花火と踊りはうしろで続く
+// ---------- お祝いの舞台（3つのゲーム共通） ----------
+// AOSHOW.party({ hero, bang, ride, cue, end, level, title, sub, stars, sky, mark })：mark(c, x, y, 大きさ, 取ったか) を渡すと、星の代わりにその絵を並べる。level 0＝1面 / 1＝12面そろった・エリアが開いた / 2＝全部の面。終わると end() を呼び、花火と踊りはうしろで続く
 const BEAT = 0.36, TUNE = [[0, 67, 0.5], [0.5, 72, 0.5], [1, 76, 0.5], [1.5, 79, 1.5], [3, 77, 0.5], [3.5, 76, 0.5], [4, 74, 1], [5, 77, 0.5], [5.5, 81, 1.5], [7, 79, 1]], TUNE2 = [[0, 76, 1], [1, 72, 0.5], [1.5, 76, 0.5], [2, 81, 1.5], [3.5, 79, 0.5], [4, 77, 0.5], [4.5, 79, 0.5], [5, 81, 0.5], [5.5, 83, 1.5], [7, 79, 1]], BASS = [48, 48, 52, 52, 53, 53, 55, 55];
 let pa = null, paper = [];
 const LEN = [5.2, 8.2, 11.2];
@@ -217,8 +217,9 @@ function partyDraw() {   // 空と花火と町は draw() が描いたあと。�
   const F = z => `800 ${z}px "Kaisei Decol","Hiragino Mincho ProN","Noto Serif JP",serif`, z = headS(), x0 = cx - (p.chars.length - 1) * z / 2; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
   p.chars.forEach((ch, i) => { if (i >= p.ch) return; const a = calm ? 1 : clamp((p.t - 0.3 - i * 0.13) / 0.3, 0, 1), q = a < 1 ? 2.6 - 1.6 * (1 - Math.pow(1 - a, 3)) : 1 + 0.05 * Math.max(0, Math.sin((p.t / BEAT - i * 0.35) * Math.PI)); c.save(); c.translate(x0 + i * z, headY() - (a < 1 || calm ? 0 : Math.max(0, Math.sin((p.t / BEAT - i * 0.35) * Math.PI)) * 7 * u)); c.scale(q, q); c.globalAlpha = Math.min(1, a * 2); c.font = F(z);
     c.strokeStyle = '#3a1478'; c.lineWidth = z * 0.26; c.strokeText(ch, 0, z * 0.05); c.strokeStyle = '#fff'; c.lineWidth = z * 0.12; c.strokeText(ch, 0, 0); const h = c.createLinearGradient(0, -z * 0.5, 0, z * 0.5); h.addColorStop(0, '#ffd23c'); h.addColorStop(0.55, '#ff9a3c'); h.addColorStop(1, '#ff5f8f'); c.fillStyle = h; c.fillText(ch, 0, 0); c.restore(); });
-  for (let i = 0; i < 3; i++) { const [x, y] = starPos(i), t0 = (calm ? 0.4 : 1.25) + i * 0.36, r = 25 * u; if (p.t < (calm ? 0 : 1.05)) break; starAt(x, y, r * 1.22, '#3a1478', 0); starAt(x, y, r, 'rgba(255,255,255,.2)', 0); if (i < p.star) { const a = calm ? 1 : clamp((p.t - t0) / 0.26, 0, 1), q = 1 + (1 - a) * 2.2; c.globalAlpha = a; starAt(x, y, r * q * (1 + 0.06 * Math.sin(p.t * 6 + i)), '#ffd23c', (1 - a) * 2.5); starAt(x, y - r * 0.05, r * q * 0.55, '#fff3b0', (1 - a) * 2.5); c.globalAlpha = 1; } }
-  if (opt.sub && p.t > (calm ? 0.2 : 2.3)) { const f = Math.min(W * 0.9 / [...opt.sub].length, 25 * u); c.globalAlpha = calm ? 1 : clamp((p.t - 2.3) * 4, 0, 1); c.font = F(f); const y = starPos(0)[1] + 34 * u + f * 0.6; c.strokeStyle = '#3a1478'; c.lineWidth = f * 0.34; c.strokeText(opt.sub, cx, y); c.fillStyle = '#fff'; c.fillText(opt.sub, cx, y); }
+  for (let i = 0; i < 3; i++) { const [x, y] = starPos(i), t0 = (calm ? 0.4 : 1.25) + i * 0.36, r = 25 * u; if (p.t < (calm ? 0 : 1.05)) break; if (opt.mark) opt.mark(c, x, y, r, false); else { starAt(x, y, r * 1.22, '#3a1478', 0); starAt(x, y, r, 'rgba(255,255,255,.2)', 0); } if (i < p.star) { const a = calm ? 1 : clamp((p.t - t0) / 0.26, 0, 1), q = 1 + (1 - a) * 2.2; c.globalAlpha = a; if (opt.mark) opt.mark(c, x, y, r * q * (1 + 0.06 * Math.sin(p.t * 6 + i)), true); else { starAt(x, y, r * q * (1 + 0.06 * Math.sin(p.t * 6 + i)), '#ffd23c', (1 - a) * 2.5); starAt(x, y - r * 0.05, r * q * 0.55, '#fff3b0', (1 - a) * 2.5); } c.globalAlpha = 1; } }
+  if (opt.sub && p.t > (calm ? 0.2 : 2.3)) { const f = Math.min(W * 0.9 / [...opt.sub].length, 25 * u); c.globalAlpha = calm ? 1 : clamp((p.t - 2.3) * 4, 0, 1); c.font = F(f); const y = tall ? starPos(0)[1] + 34 * u + f * 0.6 : H - 17 * u;   // 横長の画面では、出し物にかぶらないように舞台の手前へ
+    c.strokeStyle = '#3a1478'; c.lineWidth = f * 0.34; c.strokeText(opt.sub, cx, y); c.fillStyle = '#fff'; c.fillText(opt.sub, cx, y); }
   if (p.t > 0.7) { const f = 14 * u; c.globalAlpha = 0.85; c.font = F(f); const x = tall ? cx : W - 112 * u, y = H - (tall ? 40 : 34) * u; c.strokeStyle = '#160d3c'; c.lineWidth = f * 0.35; c.strokeText('タップでスキップ', x, y); c.fillStyle = '#e6e4ff'; c.fillText('タップでスキップ', x, y); }
   c.globalAlpha = 1; if (!calm && p.t < 0.45) { c.globalAlpha = 0.9 * (1 - p.t / 0.45); c.fillStyle = '#fffbe6'; c.fillRect(0, 0, W, H); c.globalAlpha = 1; }
 }
