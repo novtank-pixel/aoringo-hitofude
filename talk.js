@@ -183,7 +183,8 @@ function line(i) {
   l[3].split('\n').forEach(t => { const d = el('span'); for (const ch of t) { const x = el('i', '', ch); d.append(x); s.chars.push(x); } s.p.append(d); });
   s.p.setAttribute('aria-label', m.name + '「' + l[3].replace(/\n/g, '') + '」');
   s.who.textContent = m.name; s.say.style.setProperty('--col', m.col); s.say.style.setProperty('--deep', m.deep); s.next.textContent = i === s.lines.length - 1 ? '●' : '▼'; s.next.classList.remove('on');
-  const r = Math.min(s.W * (s.wide && s.H <= 520 ? 0.72 : 0.92), s.wide && s.H <= 520 ? 600 : 560); const len = Math.max(...l[3].split('\n').map(x => x.length)), low = s.wide && s.H <= 520; s.p.style.fontSize = Math.min((r - (low ? 66 : 54)) / len, low ? 21 : 25) + 'px';   // いちばん長い行が、折り返さずに入る大きさ
+  const pad = matchMedia('(min-width:700px) and (min-height:600px) and (any-pointer:coarse)').matches;   // iPadなど大きい画面（index.html の同じ条件とそろえる）
+  const r = Math.min(s.W * (s.wide && s.H <= 520 ? 0.72 : 0.92), s.wide && s.H <= 520 ? 600 : pad ? 780 : 560); const len = Math.max(...l[3].split('\n').map(x => x.length)), low = s.wide && s.H <= 520; s.p.style.fontSize = Math.min((r - (low || pad ? 66 : 54)) / len, low ? 21 : pad ? 35 : 25) + 'px';   // いちばん長い行が、折り返さずに入る大きさ
   s.say.style.setProperty('--tx', clamp((homeX(l[0]) - (s.W - r) / 2) / r * 100, 12, 88) + '%');
   s.say.classList.remove('on'); void s.say.offsetWidth; s.say.classList.add('on'); place();
   for (const a of s.a) { const mine = a.k === l[0]; a.mv = mine ? l[1] : (l[4] ? l[1] : 'idle'); a.mt = 0; a.eye = mine ? l[2] : null; }
