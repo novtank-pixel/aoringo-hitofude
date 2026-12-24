@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 
-const VER = 13;          // 版の番号（index.html の ?v= と ver.txt も同じ数にそろえる）
+const VER = 14;          // 版の番号（index.html の ?v= と ver.txt も同じ数にそろえる）
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxTo0rZftq5pZ1wmigeo8sysRFtbgJTx1ECQsut5cb95JSgLY1Z5qEBc-1xawQzlh6alw/exec';   // 家族の順位表の保存係（Google側）
 const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const $ = id => document.getElementById(id);
@@ -94,7 +94,7 @@ const soundMode = () => save.mute ? 2 : save.bgm === false ? 1 : 0;
 function setSound(m) { save.mute = m === 2; save.bgm = m === 0; persist(); initAudio(); muteLabels(); BGM.on(m === 0); }
 function initAudio() {
   if (save.mute) { try { if (ac && ac.state === 'running') ac.suspend(); } catch (e) { /* そのまま */ } return; }   // 音なしの時は音の機能ごと休ませる
-  openAudio(); BGM.on(soundMode() === 0); BGM.start(ac);
+  openAudio(); BGM.on(soundMode() === 0 && !AOFILM.playing); BGM.start(ac);
 }
 for (const t of ['pointerup', 'click', 'keydown']) document.addEventListener(t, () => { if (!ac || ac.state !== 'running') initAudio(); });   // スマホは、一度さわるまで音を出せない決まり
 function openAudio() {
@@ -173,7 +173,7 @@ function showGuide() {
   openModal('guide', el('h2', 'アプリのように遊ぶには'), pic, ol, el('p', '名前と進み具合は、そのまま引きつぎます。', 'gold'), row(btn('とじる', 'main', closeModal)));
 }
 let screen = '';
-function show(id) { AOTALK.stop(); partyOff(); if (id !== 'play') FX.clear(); screen = id; if (id !== 'title') showOff(); BGM.set(id === 'play' ? TUNES[A] : 'lantern'); BGM.drums(0); for (const s of ['title', 'map', 'play']) $(s).classList.toggle('on', s === id); closeModal(); resize(); muteLabels(); }
+function show(id) { AOTALK.stop(); AOFILM.stop(); partyOff(); if (id !== 'play') FX.clear(); screen = id; if (id !== 'title') showOff(); BGM.set(id === 'play' ? TUNES[A] : 'lantern'); BGM.drums(0); for (const s of ['title', 'map', 'play']) $(s).classList.toggle('on', s === id); closeModal(); resize(); muteLabels(); }
 
 // ---------- 絵 ----------
 const circ = (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); };
@@ -533,7 +533,7 @@ function win() {
   delete me.ses[k]; persist();
   submit();
   g.opened = AREAS.filter((_, i) => !was[i] && isOpen(i));
-  const mine = g; celebrate(g.path.map(c => [PX(c), PY(c)]), [charOf(me.char).apple, '#ffe27a', '#fff'], before, old, s, () => { if (g === mine && screen === 'play') chat(scenes(old, before), SKY[A], () => { if (g === mine && screen === 'play') showClear(s, ms, old, better, before); }); });
+  const mine = g; celebrate(g.path.map(c => [PX(c), PY(c)]), [charOf(me.char).apple, '#ffe27a', '#fff'], before, old, s, () => { if (g === mine && screen === 'play') chat(scenes(old, before), SKY[A], () => { if (g === mine && screen === 'play') films(filmsDue(old, before), () => { if (g === mine && screen === 'play') showClear(s, ms, old, better, before); }); }); });
 }
 // ---------- 3人のおしゃべり（talk.js・serifu.js） ----------
 const chat = (lines, sky, done) => AOTALK.play({ lines, sky, snd: (f, d, v, delay, type, to) => tone(f, d, v, delay || 0, type || 'sine', to || f), done });
@@ -545,6 +545,21 @@ function scenes(old, before) {   // 今の面を解いたことで来た「区�
   if (all === STAGES.flat().length / 2) l.push(...S.half);
   for (const ar of g.opened || []) l.push(...S.open('hitofude', AREAS.indexOf(ar)));
   return l;
+}
+// ---------- 小芝居ムービー（movie.js・films.js） ----------
+// 0＝はじめて遊ぶ時、1＝4つめのエリアが開いた時、2＝6つめのエリアが開いた時、3＝最後のエリアの最初の12面がそろった時、curtain＝全部の面を灯した時
+const FILM = 'hito', ALL = STAGES.flat().length;
+const film = (id, done) => { initAudio(); BGM.on(false); AOFILM.play({ id, ac, sound: soundMode() !== 2, music: soundMode() === 0, done: () => { BGM.on(soundMode() === 0); if (done) done(); } }); };
+const films = (ids, done) => { const id = ids.shift(); if (id) film(id, () => films(ids, done)); else done(); };
+function filmsDue(old, before) {
+  if (old) return []; const l = [], op = (g.opened || []).map(a => AREAS.indexOf(a)), last = AREAS.length - 1;
+  if (op.includes(3)) l.push(FILM + 1); if (op.includes(5)) l.push(FILM + 2);
+  if (A === last && setOf(I) === 0 && clearedIn(A, 0) === SET && before < SET) l.push(FILM + 3);
+  if (Object.keys(me.st).length === ALL) l.push('curtain'); return l;
+}
+function filmOpen(id) {   // 一覧で見られるか：この端末で遊んだ人のだれかが、そこまで進んでいればよい
+  if (id === FILM + 0) return true; const keep = me;
+  try { return Object.values(save.players).some(p => { me = p; return id === 'curtain' ? Object.keys(p.st).length === ALL : id === FILM + 3 ? clearedIn(AREAS.length - 1, 0) === SET : isOpen(id === FILM + 1 ? 3 : 5); }); } finally { me = keep; }
 }
 function nextStage() {
   for (let i = I + 1; i < STAGES[A].length; i++) if (!me.st[key(A, i)]) return [A, i];
@@ -668,6 +683,7 @@ function drawAll() { drawBG(); if (screen === 'play' && g) drawBoard(); FX.draw(
 function frame(ts) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (ts - lastT) / 1000 || 0); lastT = ts; clock += dt; FX.step(dt);
+  if (AOFILM.on) return;   // ムービーの間は休む
   if (screen === 'title') { AOSHOW.step(AORINGO.isOpen() ? 0 : dt); return; }   // はじめの画面は show.js が描く
   if (partyOn) { if (!AOTALK.on) AOSHOW.step(dt); return; }   // お祝いの舞台も show.js が描く
   if (screen !== 'play' && ts - lastDraw < 48) return;   // 遊んでいない時は軽く
@@ -698,7 +714,7 @@ function showOn() {
 }
 function showOff() { openDone(); AOSHOW.stop(); document.body.classList.remove('ttl'); }
 document.addEventListener('pointerdown', e => {
-  if (screen !== 'title' || modalKind || AOTALK.on || AORINGO.isOpen()) return;
+  if (screen !== 'title' || modalKind || AOTALK.on || AOFILM.on || AORINGO.isOpen()) return;
   if ($('title').classList.contains('op')) openDone(); else if (!e.target.closest('button,input,label,a')) AOSHOW.tap(e.clientX, e.clientY);   // 夜空をさわると花火
 });
 
@@ -712,10 +728,10 @@ function showTitle() {
   const go = () => {
     const n = inp.value.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 8);
     if (!n) { inp.classList.remove('need'); void inp.offsetWidth; inp.classList.add('need'); inp.focus(); return; }
-    FULL.enter(); name = n; inp.blur(); ensurePlayer(n, charId); me = P(n); if (Object.keys(me.st).length) submit(); showMap();
+    FULL.enter(); name = n; inp.blur(); ensurePlayer(n, charId); me = P(n); if (Object.keys(me.st).length) submit(); if (AOFILM.seen(FILM + 0)) showMap(); else film(FILM + 0, showMap);   // はじめての時は、開幕のムービーから
   };
   inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) go(); });
-  t.replaceChildren(h, el('p', '一筆でなぞって、夜の遊園地に明かりをともそう'), chars, lab, again, row(btn('ランキング', 'sub', showRank), btn('あそぶ', 'main', go), btn('', 'sub bgm', () => setSound(soundMode() === 0 ? 1 : 0)), ...(TIP ? [btn('全画面', 'sub tip', showGuide)] : FULL.can && !HOME ? [btn('', 'sub full', FULL.toggle)] : []), el('span', 'ver.' + VER, 'ver')), AORINGO.links('hitofude'));
+  t.replaceChildren(h, el('p', '一筆でなぞって、夜の遊園地に明かりをともそう'), chars, lab, again, row(btn('ランキング', 'sub', showRank), btn('ムービー', 'sub', () => AOFILM.menu({ game: 'hitofude', open: filmOpen, play: film })), btn('あそぶ', 'main', go), btn('', 'sub bgm', () => setSound(soundMode() === 0 ? 1 : 0)), ...(TIP ? [btn('全画面', 'sub tip', showGuide)] : FULL.can && !HOME ? [btn('', 'sub full', FULL.toggle)] : []), el('span', 'ver.' + VER, 'ver')), AORINGO.links('hitofude'));
   show('title'); FULL.label(); resize(); showOn(); if (!opened) opening();
 }
 function showMap() {
@@ -784,7 +800,7 @@ async function sync() {
 function showRank() { sync(); AORINGO.open('hitofude', name); }   // 3つのゲーム共通の画面（ranking.js）
 async function checkUpdate() {   // 新しい版が置かれていたら、遊んでいない時に自動で読み込み直す（同じ版には1回だけ）
   try {
-    const idle = () => !document.hidden && screen !== 'play' && !modalKind && !AOTALK.on && !AORINGO.isOpen() && !(document.activeElement && document.activeElement.tagName === 'INPUT');
+    const idle = () => !document.hidden && screen !== 'play' && !modalKind && !AOTALK.on && !AOFILM.on && !AORINGO.isOpen() && !(document.activeElement && document.activeElement.tagName === 'INPUT');
     if (!idle()) return;
     const r = await within(fetch('ver.txt?t=' + Date.now()), 10000); if (!r.ok) return;
     const v = parseInt(await r.text(), 10);
