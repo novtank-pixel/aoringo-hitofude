@@ -106,10 +106,10 @@ function open(game, name) {
 }
 addEventListener('keydown', e => { if (!root) return; e.stopImmediatePropagation(); if (e.key === 'Escape') close(); }, true);
 
-const MORE = [{ dir: 'aoringo-jan', name: 'まーじゃんナイト' }];   // 順位表のないゲーム（行き来のリンクだけ出す）
+const MORE = [{ dir: 'aoringo-jan', name: 'まーじゃんナイト' }, { dir: 'aoringo-bike', name: 'ダウンヒルナイト' }];   // 順位表のないゲーム（行き来のリンクだけ出す）
 function links(game) {   // ほかのゲームへの入口
   const d = el('nav', null, 'ao-links'); d.setAttribute('aria-label', 'ほかのゲーム');
-  [...GAMES.filter(g => g.id !== game), ...MORE].forEach(g => { const a = el('a', g.name); a.href = '../' + g.dir + '/'; d.append(a); });
+  [...GAMES.filter(g => g.id !== game), ...MORE].forEach(g => { const a = el('a', g.name.replace(/ナイト$/, '')); a.setAttribute('aria-label', g.name); a.href = '../' + g.dir + '/'; d.append(a); });
   return d;
 }
 return { open, close, links, isOpen: () => !!root };
