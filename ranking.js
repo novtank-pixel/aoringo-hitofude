@@ -1,15 +1,16 @@
-// あおりんごの3つのゲーム共通：まとめたランキングの画面と、ゲームどうしを行き来するリンク
-// 同じ中身を3つのゲームのフォルダに置く。直す時は3つとも同じにする（tools/all-check.sh で確かめられる）。
+// あおりんごのゲーム共通：まとめたランキングの画面と、ゲームどうしを行き来するリンク
+// 同じ中身を4つのゲーム（ナイトラン・ひとふで・てわけ・てつたび）のフォルダに置く。直す時は4つとも同じにする（tools/all-check.sh で確かめられる）。
 window.AORINGO = (() => {
 'use strict';
 const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname), PUBLIC = /\.github\.io$/.test(location.hostname);
 const GAS = id => 'https://script.google.com/macros/s/' + id + '/exec';
-const COLOR = { oomori: '#9be15d', ryo: '#ff7a6b', miniko: '#ffb3d1' };
+const COLOR = { oomori: '#9be15d', ryo: '#ff7a6b', miniko: '#ffb3d1', 0: '#9be15d', 1: '#ff7a6b', 2: '#ffb3d1', 3: '#62d6bd', 4: '#e2383a', 5: '#ffe173', 6: '#f4f6fb' };   // 数字は、てつたびナイトの7人
 const SHOW = 5;         // 1つのゲームで見せる人数（自分がそれより下なら、自分の行も足す）
 const num = v => Number(v) || 0;
 const time = d => { const t = Math.floor(num(d) / 10), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(t % 60).padStart(2, '0'); };
 const byStar = (a, b) => num(b.stars) - num(a.stars) || num(b.clears) - num(a.clears) || num(a.time) - num(b.time);
 const starRow = r => ['★' + num(r.stars), num(r.clears) + '面 ' + time(r.time)];
+const oku = v => { const a = Math.round(num(v)), o = Math.floor(a / 10000), m = a % 10000; return (o ? o.toLocaleString('en-US') + '億' : '') + (m || !o ? m + '万' : '') + '円'; };   // 1＝1万円
 // key = スマホの中の控えの名前の頭（ゲーム本体が書く。ここでは読むだけ）
 const GAMES = [
   { id: 'run', dir: 'aoringo-night-run', name: 'ナイトラン', key: 'aoringo', rule: '全ステージの合計点', above: (a, b) => num(b.score) - num(a.score), cells: r => [num(r.score).toLocaleString('ja-JP') + '点', ''],
@@ -18,6 +19,10 @@ const GAMES = [
     api: GAS('AKfycbxTo0rZftq5pZ1wmigeo8sysRFtbgJTx1ECQsut5cb95JSgLY1Z5qEBc-1xawQzlh6alw') },
   { id: 'tewake', dir: 'aoringo-tewake', name: 'てわけナイト', key: 'tewake', rule: '★の多い順（満点864）', above: byStar, cells: starRow,
     api: GAS('AKfycbyGWZPgVbXgS99FsLrFBNIUAAEjuXwLhySjSo-O9SQw9QW5WXpjiG5piVDauiBjV0zwqw') },
+  // tabs＝記録を分ける区分（旅の年数）。記録は {name, char, by:{年数:総資産}} の形で、選んだ年数の分だけを並べる
+  { id: 'sugoroku', dir: 'aoringo-sugoroku', name: 'てつたびナイト', key: 'aosu', rule: '旅の終わりの総資産（年数ごとの最高）', tabs: [1, 2, 3, 5, 10], tab: y => y + '年の旅', last: true,
+    above: (a, b) => num(b.total) - num(a.total), cells: r => [oku(r.total), ''],
+    api: GAS('AKfycbwVVbbiinyzIrqG1TEEEKCDyHCQziqSGj6SBW2NmRuezTXhe-CyUSqqKi8DMUPZeDN7') },
 ];
 const CSS = `
 .ao-links{display:flex;flex-wrap:wrap;gap:min(8px,1.6vw);justify-content:center}
@@ -46,15 +51,17 @@ const CSS = `
 #aorank .r em{font-style:normal;font-weight:800;display:flex;align-items:baseline;gap:5px;white-space:nowrap}
 #aorank .r em small{font-size:11.5px;font-weight:400;opacity:.85}
 #aorank button{font:inherit;font-size:18px;font-weight:800;color:#12301a;background:#b8f27a;border:0;border-radius:999px;padding:10px 34px;margin-top:13px;box-shadow:0 4px 0 #4c9a3c}
-@media (min-width:640px){
+#aorank .tabs{display:flex;flex-wrap:wrap;gap:5px;padding:1px 6px 5px}
+#aorank .tabs button{font-size:12.5px;line-height:1.3;font-weight:700;color:#cfd0ee;background:transparent;border:1.5px solid rgba(255,255,255,.35);border-radius:999px;padding:3px 10px;margin:0;box-shadow:none}
+#aorank .tabs button.on{color:#12301a;background:#ffe27a;border-color:#ffe27a}
+@media (min-width:640px){   /* 横向きのスマホ・タブレット：2列 */
   #aorank .in{max-width:900px}
-  #aorank .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+  #aorank .g3{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
   #aorank section{margin-top:0;min-width:0}
 }
-@media (min-width:640px) and (max-width:1099px){   /* 横向きのスマホ：名前の下に点を出す */
-  #aorank h3{font-size:15px}#aorank .hd{gap:4px;padding:0 2px 2px}#aorank .hd a{padding:4px 9px;font-size:12.5px}#aorank .hd small{font-size:11.5px}
-  #aorank .r{display:grid;grid-template-columns:1.2em 11px 1fr;gap:0 6px;padding:2px 4px;font-size:14px;line-height:1.25}
-  #aorank .r i{width:11px;height:11px}#aorank .r span{font-size:14px}#aorank .r em{grid-column:3}
+@media (min-width:1100px){   /* 広い画面：4つを横に並べる */
+  #aorank .in{max-width:1240px}
+  #aorank .g3{grid-template-columns:repeat(4,1fr)}
 }
 @media (max-height:460px){#aorank .in{padding:9px 10px}#aorank h2{font-size:19px;margin-bottom:5px}#aorank button{margin-top:8px;padding:7px 30px;font-size:16px}}
 `;
@@ -63,11 +70,18 @@ document.head.append(el('style', CSS));
 
 const local = (g, kind) => { try { const a = JSON.parse(localStorage.getItem(g.key + '_' + kind + '_v1')); return Array.isArray(a) ? a.filter(r => r && typeof r.name === 'string') : []; } catch (e) { return []; } };
 const state = {};       // ゲームごとに { list:家族の順位, bad:つながらなかった }
+const sel = {};         // 区分のあるゲームで、いま見せている区分
 let root = null, me = '', here = '', timer = 0, back = null;
 
-function rows(g) {      // 家族の順位に、まだ送れていない自分の記録を重ねる。つながらない時はこのスマホの記録
-  const s = state[g.id] || {}, best = new Map();
-  for (const r of [...(s.list || local(g, 'rank')), ...local(g, 'unsent')]) { const c = best.get(r.name); if (!c || g.above(r, c) < 0) best.set(r.name, r); }
+const source = g => [...((state[g.id] || {}).list || local(g, 'rank')), ...local(g, 'unsent')];   // 家族の順位に、まだ送れていない自分の記録を重ねる。つながらない時はこのスマホの記録
+function tabOf(g) {     // 見せる区分：選んだもの。無ければ、記録のいちばん多い区分
+  const src = source(g), n = y => src.filter(r => r.by && num(r.by[y]) > 0).length, has = g.tabs.filter(y => n(y) > 0);
+  return { has, y: has.includes(sel[g.id]) ? sel[g.id] : has.slice().sort((a, b) => n(b) - n(a))[0] || g.tabs[0] };
+}
+function rows(g) {
+  const best = new Map(); let src = source(g);
+  if (g.tabs) { const y = tabOf(g).y; src = src.filter(r => r.by && num(r.by[y]) > 0).map(r => ({ name: r.name, char: r.char, total: num(r.by[y]) })); }
+  for (const r of src) { const c = best.get(r.name); if (!c || g.above(r, c) < 0) best.set(r.name, r); }
   return [...best.values()].sort(g.above);
 }
 function section(g) {
@@ -75,6 +89,11 @@ function section(g) {
   hd.append(el('h3', g.name));
   if (g.id === here) hd.append(el('small', 'いまのゲーム')); else { const a = el('a', 'あそぶ ›'); a.href = '../' + g.dir + '/'; a.setAttribute('aria-label', g.name + 'であそぶ'); hd.append(a); }
   d.append(hd); d.dataset.game = g.id;
+  if (g.tabs) {
+    const t = tabOf(g), bar = el('div', null, 'tabs');
+    t.has.forEach(y => { const b = el('button', g.tab(y), y === t.y ? 'on' : ''); b.type = 'button'; b.setAttribute('aria-pressed', y === t.y); b.addEventListener('click', () => { sel[g.id] = y; draw(); }); bar.append(b); });
+    if (t.has.length) d.append(bar);
+  }
   list.forEach((r, i) => {
     if (i >= SHOW && r.name !== me) return;
     const [main, sub] = g.cells(r), row = el('div', null, 'r' + (r.name === me ? ' me' : '')), dot = el('i'), em = el('em', main);
@@ -98,8 +117,8 @@ async function read(g) {
 }
 const refresh = () => { if (!document.hidden) GAMES.forEach(read); };
 function close() { if (!root) return; root.remove(); root = null; clearInterval(timer); if (back && back.isConnected) back.focus({ preventScroll: true }); back = null; }
-function open(game, name) {
-  close(); here = game; me = name || ''; back = document.activeElement;
+function open(game, name, opt) {   // opt.tab＝区分のあるゲームで、はじめに見せる区分
+  close(); here = game; me = name || ''; back = document.activeElement; if (opt && opt.tab != null) sel[game] = opt.tab;
   root = el('div'); root.id = 'aorank'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', 'ランキング');
   const box = el('div', null, 'in'), b = el('button', 'とじる'); b.type = 'button'; b.addEventListener('click', close);
   box.append(el('h2', 'ランキング'), el('div', null, 'g3'), b); root.append(box);
@@ -110,11 +129,11 @@ function open(game, name) {
 }
 addEventListener('keydown', e => { if (!root) return; e.stopImmediatePropagation(); if (e.key === 'Escape') close(); }, true);
 
-const MORE = [{ dir: 'aoringo-jan', name: 'まーじゃんナイト' }, { dir: 'aoringo-bike', name: 'ダウンヒルナイト' }, { dir: 'aoringo-kakoi', name: 'かこいナイト' }, { dir: 'aoringo-sugoroku', name: 'てつたびナイト' }];   // 順位表のないゲーム（行き来のリンクだけ出す）
-function links(game) {   // ほかのゲームへの入口
+const MORE = [{ dir: 'aoringo-jan', name: 'まーじゃんナイト' }, { dir: 'aoringo-bike', name: 'ダウンヒルナイト' }, { dir: 'aoringo-kakoi', name: 'かこいナイト' }];   // 順位表のないゲーム（行き来のリンクだけ出す）
+function links(game) {   // ほかのゲームへの入口（並び順は決めてある。last＝後ろに置くゲーム）
   const d = el('nav', null, 'ao-links'); d.setAttribute('aria-label', 'ほかのゲーム');
   const top = el('a', 'トップへ', 'ao-top'); top.href = '../aoringo/'; top.setAttribute('aria-label', 'あおりんごシリーズのトップへ'); d.append(top);   // 題名の画面の左上（結果の画面では出さない）
-  [...GAMES.filter(g => g.id !== game), ...MORE].forEach(g => { const a = el('a', g.name.replace(/ナイト$/, '')); a.setAttribute('aria-label', g.name); a.href = '../' + g.dir + '/'; d.append(a); });
+  [...GAMES.filter(g => g.id !== game && !g.last), ...MORE, ...GAMES.filter(g => g.id !== game && g.last)].forEach(g => { const a = el('a', g.name.replace(/ナイト$/, '')); a.setAttribute('aria-label', g.name); a.href = '../' + g.dir + '/'; d.append(a); });
   return d;
 }
 return { open, close, links, isOpen: () => !!root };
