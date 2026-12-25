@@ -20,7 +20,7 @@ const GAMES = [
     api: GAS('AKfycbyGWZPgVbXgS99FsLrFBNIUAAEjuXwLhySjSo-O9SQw9QW5WXpjiG5piVDauiBjV0zwqw') },
 ];
 const CSS = `
-.ao-links{display:flex;gap:min(8px,1.6vw);justify-content:center}
+.ao-links{display:flex;flex-wrap:wrap;gap:min(8px,1.6vw);justify-content:center}
 .ao-links a{padding:9px min(14px,2.1vw);border:2px solid #55589a;border-radius:999px;background:rgba(11,16,38,.75);color:#ffe27a;font-size:min(14px,3.2vw);font-weight:700;line-height:1.2;text-decoration:none;white-space:nowrap}
 @media (orientation:portrait) and (max-width:560px){.ao-links{gap:1vw}.ao-links a{padding:9px 1.6vw;font-size:min(13px,3vw)}}
 .ao-links a:active{background:rgba(80,92,190,.95)}
@@ -110,7 +110,7 @@ function open(game, name) {
 }
 addEventListener('keydown', e => { if (!root) return; e.stopImmediatePropagation(); if (e.key === 'Escape') close(); }, true);
 
-const MORE = [{ dir: 'aoringo-jan', name: 'まーじゃんナイト' }, { dir: 'aoringo-bike', name: 'ダウンヒルナイト' }, { dir: 'aoringo-kakoi', name: 'かこいナイト' }];   // 順位表のないゲーム（行き来のリンクだけ出す）
+const MORE = [{ dir: 'aoringo-jan', name: 'まーじゃんナイト' }, { dir: 'aoringo-bike', name: 'ダウンヒルナイト' }, { dir: 'aoringo-kakoi', name: 'かこいナイト' }, { dir: 'aoringo-sugoroku', name: 'てつたびナイト' }];   // 順位表のないゲーム（行き来のリンクだけ出す）
 function links(game) {   // ほかのゲームへの入口
   const d = el('nav', null, 'ao-links'); d.setAttribute('aria-label', 'ほかのゲーム');
   const top = el('a', 'トップへ', 'ao-top'); top.href = '../aoringo/'; top.setAttribute('aria-label', 'あおりんごシリーズのトップへ'); d.append(top);   // 題名の画面の左上（結果の画面では出さない）
