@@ -23,6 +23,9 @@ const CSS = `
 .ao-links{display:flex;gap:min(8px,1.6vw);justify-content:center}
 .ao-links a{padding:9px min(14px,2.1vw);border:2px solid #55589a;border-radius:999px;background:rgba(11,16,38,.75);color:#ffe27a;font-size:min(14px,3.2vw);font-weight:700;line-height:1.2;text-decoration:none;white-space:nowrap}
 .ao-links a:active{background:rgba(80,92,190,.95)}
+.ao-links a.ao-top{position:fixed;left:calc(10px + env(safe-area-inset-left));top:calc(10px + env(safe-area-inset-top));z-index:6;display:flex;align-items:center;gap:7px;min-height:40px;padding:0 15px 0 12px!important;border:2px solid #55589a;border-radius:999px;background:rgba(11,16,38,.75);color:#ffe27a;font-size:14px!important;font-weight:700;line-height:1;text-decoration:none;white-space:nowrap}
+.ao-links a.ao-top::before{content:'';width:8px;height:8px;border:solid currentColor;border-width:0 0 2.5px 2.5px;transform:rotate(45deg);margin-left:3px}
+.res .ao-links a.ao-top{display:none}
 #aorank{position:fixed;inset:0;z-index:50;display:flex;background:rgba(8,10,36,.86);overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
   padding:calc(12px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));color:#fff;font-size:16px}
 #aorank *{box-sizing:border-box}
@@ -109,6 +112,7 @@ addEventListener('keydown', e => { if (!root) return; e.stopImmediatePropagation
 const MORE = [{ dir: 'aoringo-jan', name: 'まーじゃんナイト' }, { dir: 'aoringo-bike', name: 'ダウンヒルナイト' }];   // 順位表のないゲーム（行き来のリンクだけ出す）
 function links(game) {   // ほかのゲームへの入口
   const d = el('nav', null, 'ao-links'); d.setAttribute('aria-label', 'ほかのゲーム');
+  const top = el('a', 'トップへ', 'ao-top'); top.href = '../aoringo/'; top.setAttribute('aria-label', 'あおりんごシリーズのトップへ'); d.append(top);   // 題名の画面の左上（結果の画面では出さない）
   [...GAMES.filter(g => g.id !== game), ...MORE].forEach(g => { const a = el('a', g.name.replace(/ナイト$/, '')); a.setAttribute('aria-label', g.name); a.href = '../' + g.dir + '/'; d.append(a); });
   return d;
 }
