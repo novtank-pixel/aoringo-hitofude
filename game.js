@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 
-const VER = 23;          // 版の番号（index.html の ?v= と ver.txt も同じ数にそろえる）
+const VER = 24;          // 版の番号（index.html の ?v= と ver.txt も同じ数にそろえる）
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxTo0rZftq5pZ1wmigeo8sysRFtbgJTx1ECQsut5cb95JSgLY1Z5qEBc-1xawQzlh6alw/exec';   // 家族の順位表の保存係（Google側）
 const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const $ = id => document.getElementById(id);
@@ -502,9 +502,8 @@ board.addEventListener('pointermove', e => {
 });
 const lift = e => { if (g && g.pid === e.pointerId) { g.pid = null; g.armed = false; } };
 for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) board.addEventListener(t, lift);
-// iPhone で長押しの虫めがねや拡大が出ないようにする
+// iPhone で長押しの虫めがねが出ないようにする（つまんで拡大する動きを止めるのは、下の「画面が大きくなったまま戻らない時の守り」）
 board.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
-document.addEventListener('gesturestart', e => e.preventDefault());
 
 let toastT = 0;
 function toast(s) { const t = $('toast'); clearTimeout(toastT); if (!s) { t.classList.remove('on'); return; } t.textContent = s; t.classList.add('on'); toastT = setTimeout(() => t.classList.remove('on'), 2200); }
@@ -818,5 +817,34 @@ setInterval(() => { if (!document.hidden && listOf(UNSENT).length) sync(); }, 20
 if (!LOCAL) setInterval(checkUpdate, 60000);
 
 AOSHOW.attach($('show'), 'hitofude'); showTitle(); sync(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (screen === 'title') showSize(); }); checkUpdate(); requestAnimationFrame(frame);
+// 画面が大きくなったまま戻らない時の守り。iPhone の Safari は「拡大しない」の指定を無視でき、いちど拡大すると読み直しても倍率が残る（別の宛先として開き直すと戻る）
+// 大きさは「枠の幅 ÷ 見えている幅」で見る（Safari の「文字を大きく」は枠ごと変わるので、ここには出ない）
+{
+  const vv = window.visualViewport, root = document.documentElement, zoomOf = () => vv && vv.width ? root.clientWidth / vv.width : 1, isBig = () => zoomOf() > 1.04;
+  const loose = LOCAL && /[?&]zoomok\b/.test(location.search);   // 手元の確認：わざと拡大できるようにして、戻り方を見る
+  if (loose) document.head.insertAdjacentHTML('beforeend', '<style>*{touch-action:auto!important}</style>');
+  // 1. つまんで拡大する動きを止める（大きくなってしまった後は、つまんで戻せるように通す）
+  for (const t of ['gesturestart', 'gesturechange']) document.addEventListener(t, e => { if (!loose && !isBig()) e.preventDefault(); }, { passive: false });
+  document.addEventListener('touchmove', e => { if (!loose && e.cancelable && e.touches.length > 1 && !isBig()) e.preventDefault(); }, { passive: false });
+  // 2. 大きくなっていたら、開き直して戻す。地図や面の途中なら、戻った後で同じ所を開く（面は、かかった時間とヒントの有無を残して最初から）
+  const mem = (k, v) => { try { if (v === undefined) return sessionStorage.getItem(k); if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) { /* 覚えられない端末でも進む */ } return null; };
+  const fix = () => { if (screen === 'play') { saveTick(); saveSession(); } mem('hitofude_back', me && screen !== 'title' ? JSON.stringify(screen === 'play' ? [name, A, I] : [name]) : null); const q = new URLSearchParams(location.search); q.set('z', Date.now() % 100000); location.replace(location.pathname + '?' + q + location.hash); };
+  // 自動で戻すのは1分に2回まで（うまく戻らない端末で、開き直しを繰り返さないため。覚えられない端末では自動にしない）
+  const tried = () => { try { const a = (sessionStorage.getItem('hitofude_zoom') || '').split(',').filter(t => t && Date.now() - t < 60000); if (a.length >= 2) return true; a.push(Date.now()); sessionStorage.setItem('hitofude_zoom', a.join(',')); return false; } catch (e) { return true; } };
+  // はじめの画面は、失う物がないので自動で戻す（なまえを打っている間・窓やランキングやムービーを開いている間は待つ）
+  const canAuto = () => screen === 'title' && !modalKind && !AOTALK.on && !AOFILM.on && !AORINGO.isOpen() && !(document.activeElement && document.activeElement.tagName === 'INPUT');
+  $('bigFix').addEventListener('click', fix);
+  let timer = 0;
+  const check = () => {
+    const big = isBig(), bar = $('bigbar'); root.classList.toggle('bigview', big); bar.classList.toggle('on', big); clearTimeout(timer); if (!big) return;
+    bar.style.transform = `translate(${vv.offsetLeft}px,${vv.offsetTop}px) scale(${1 / zoomOf()})`;
+    timer = setTimeout(() => { if (isBig() && canAuto() && !tried()) fix(); }, 700);
+  };
+  if (vv) { vv.addEventListener('resize', check); vv.addEventListener('scroll', check); document.addEventListener('focusout', check); check(); }
+  // 開き直した後：宛先の印を消し、地図や面の途中だったら同じ所を開く
+  if (/[?&]z=\d/.test(location.search)) { const q = new URLSearchParams(location.search); q.delete('z'); const s = q.toString(); history.replaceState(null, '', location.pathname + (s ? '?' + s : '') + location.hash); }
+  const back = mem('hitofude_back'); mem('hitofude_back', null);
+  if (back) try { const [n, a, i] = JSON.parse(back), p = P(n); if (p) { name = n; charId = p.char; me = p; showMap(); if (a != null && STAGES[a] && STAGES[a][i] && isOpen(a)) openStage(a, i); } } catch (e) { /* 戻せなければ、はじめの画面から */ }
+}
 if (LOCAL) window.__game = { get g() { return g; }, get st() { return st; }, get me() { return me; }, openStage, why, cell, showMap, center: c => [PX(c), PY(c)], sync, fx: FX, draw: () => { drawAll(); } };
 })();
